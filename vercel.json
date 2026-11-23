@@ -10,7 +10,7 @@
       "destination": "/uploads/$1"
     },
     {
-      "source": "/((?!api|uploads|assets).*)",
+      "source": "/((?!api|uploads|assets|sitemap\\.xml|robots\\.txt).*)",
       "destination": "/index.html"
     }
   ]
