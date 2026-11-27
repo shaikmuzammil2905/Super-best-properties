@@ -625,22 +625,326 @@ export const initialProjects = [
   }
 ];
 
+export const initialServices = [
+  {
+    id: 'srv-1',
+    title: 'Residential Property Advisory',
+    tagline: 'Plots, Apartments, Villas & Independent Houses',
+    image: '/images/services/service-1-residential.png',
+    description: 'Comprehensive guidance on identifying and securing ideal residential plots, luxury apartments, standalone independent villas, and gated community housing opportunities tailored to family lifestyles and future value appreciation.',
+    deliverables: [
+      'HMDA & DTCP layout verification',
+      'Micro-market price benchmarking',
+      'Architectural & Vastu compliance check',
+      'Customized site visits with personal advisor'
+    ],
+    displayOrder: 1,
+    active: true
+  },
+  {
+    id: 'srv-2',
+    title: 'Commercial Property Solutions',
+    tagline: 'High-Street Retail, Corporate Offices & Godowns',
+    image: '/images/services/service-2-commercial.png',
+    description: 'Assistance in identifying and acquiring prime commercial plots, Grade-A IT office spaces, high-footfall retail showrooms, warehousing godowns, and business premises across Hyderabad’s most vibrant economic corridors.',
+    deliverables: [
+      'High rental yield forecasting',
+      'Lease tenure & tenant feasibility',
+      'Location footfall & highway transit analysis',
+      'Commercial zoning & fire clearance checks'
+    ],
+    displayOrder: 2,
+    active: true
+  },
+  {
+    id: 'srv-3',
+    title: 'Property Investment Advisory',
+    tagline: 'High-ROI Land, Commercial & Residential Wealth Creation',
+    image: '/images/services/service-3-investment.png',
+    description: 'Helping investors, HNIs and NRIs evaluate high-potential land, residential, and commercial property opportunities aligned with their risk profiles, capital preservation goals, and aggressive multi-year appreciation objectives.',
+    deliverables: [
+      'Macro & micro-market growth analytics',
+      'Exit strategy planning & liquidity review',
+      'Portfolio diversification roadmaps',
+      'Quarterly capital appreciation reports'
+    ],
+    displayOrder: 3,
+    active: true
+  },
+  {
+    id: 'srv-4',
+    title: 'Land & Development Opportunities',
+    tagline: 'Joint Ventures, Plotted Layouts & Farm Parcels',
+    image: '/images/services/service-4-land.png',
+    description: 'Connecting interested buyers, builders, and institutional investors with strategic land parcels, joint-development opportunities, agricultural holdings, and property owners with clear, unencumbered titles.',
+    deliverables: [
+      'Direct landowner negotiations',
+      'Joint development ratio structuring',
+      'Title search & boundary survey reports',
+      'Master plan & master road connectivity'
+    ],
+    displayOrder: 4,
+    active: true
+  },
+  {
+    id: 'srv-5',
+    title: 'Property Buying & Selling Assistance',
+    tagline: 'End-to-End Discovery, Site Visits & Closing Support',
+    image: '/images/services/service-5-buying-selling.png',
+    description: 'Professional assistance in property discovery, shortlisting, private site visits, price negotiations, buyer-seller alignment, and smooth, secure transaction coordination from agreement to registration.',
+    deliverables: [
+      'Curated shortlists matching exact budget',
+      'Scheduled chauffeured site inspections',
+      'Fair market valuation & negotiation',
+      'Escrow & documentation assistance'
+    ],
+    displayOrder: 5,
+    active: true
+  },
+  {
+    id: 'srv-6',
+    title: 'Legal & Documentation Assistance',
+    tagline: 'Title Scrutiny, Link Documents & RERA Verification',
+    image: '/images/services/service-6-legal.png',
+    description: 'Helping customers navigate property-related legal documentation, 30-year link document verification, encumbrance certificates (EC), municipal sanctions, and revenue records with clarity and confidence.',
+    deliverables: [
+      '30-year Encumbrance Certificate scrutiny',
+      'Revenue land record & Dharani verification',
+      'HMDA / DTCP / GHMC approval confirmation',
+      'Safe deed drafting with experienced legal counsel'
+    ],
+    displayOrder: 6,
+    active: true
+  },
+  {
+    id: 'srv-7',
+    title: 'Bank Loan & Financial Assistance',
+    tagline: 'Competitive Home Loans & Fast Sanctions',
+    image: '/images/services/service-7-loan.png',
+    description: 'Connecting eligible customers with suitable property financing options through leading nationalized and private banking institutions (SBI, HDFC, ICICI, etc.) with doorstep document pickup and preferential interest rates.',
+    deliverables: [
+      'Pre-approved loan eligibility assessment',
+      'Tie-ups with leading national banks',
+      'Doorstep document collection & fast clearance',
+      'Transparent processing with no hidden charges'
+    ],
+    displayOrder: 7,
+    active: true
+  },
+  {
+    id: 'srv-8',
+    title: 'NRI Property Management & Advisory',
+    tagline: 'Seamless Remote Investments & Asset Protection',
+    image: '/images/services/service-8-nri.png',
+    description: "Offering end-to-end property acquisition, periodic site monitoring, and portfolio management for Non-Resident Indians investing in Hyderabad's high-growth corridors, backed by transparent digital reporting and verified legal safeguards.",
+    deliverables: [
+      'Virtual site visits & geo-tagged video updates',
+      'End-to-end POA, registration & compliance handling',
+      'Periodic plot maintenance, fencing & resale support'
+    ],
+    displayOrder: 8,
+    active: true
+  },
+  {
+    id: 'srv-9',
+    title: 'Project / Venture Marketing & Channel Partnering',
+    tagline: 'Strategic Venture Branding & High-Velocity Sales',
+    image: '/images/services/service-9-marketing.png',
+    description: 'Partnering with land developers and builders to execute comprehensive go-to-market strategies, digital lead generation, and structured channel partner network distribution for HMDA, DTCP, and RERA-approved projects.',
+    deliverables: [
+      'Complete venture branding & digital ad campaigns',
+      'Dedicated sales associate & channel partner mobilization',
+      'On-site weekend mega-drives & closing assistance'
+    ],
+    displayOrder: 9,
+    active: true
+  }
+];
+
+export const initialSliders = [
+  {
+    id: 'slide-1',
+    taglinePill: 'HMDA & DTCP Approved Plots',
+    heading: 'Invest In Prime Open Plots',
+    subtitle: 'Clear Titles | Immediate Registration | High ROI',
+    description: 'Strategic open plots in Tellapur, Shamshabad, and Kompally growth corridors with 40-60ft BT roads and 100% clear legal documentation.',
+    buttonText: 'Explore Open Plots',
+    buttonUrl: '/buy-a-property?type=plots',
+    desktopImage: '/assets/hero-slide-1-plots.png',
+    mobileImage: '/assets/hero-slide-1-plots-mobile.png',
+    displayOrder: 1,
+    active: true,
+    createdAt: '2026-01-01T00:00:00Z',
+    updatedAt: '2026-11-27T00:00:00Z'
+  },
+  {
+    id: 'slide-2',
+    taglinePill: 'Modern High-Rise Living',
+    heading: 'Discover Luxury Flats & Apartments',
+    subtitle: '2, 3 & 4 BHK | Gachibowli & Madhapur | Gated Amenities',
+    description: 'Contemporary apartments equipped with world-class clubhouses, swimming pools, fitness centers, and seamless IT corridor connectivity.',
+    buttonText: 'Explore Flats',
+    buttonUrl: '/buy-a-property?type=flats',
+    desktopImage: '/assets/hero-slide-2-flats.png',
+    mobileImage: '/assets/hero-slide-2-flats-mobile.png',
+    displayOrder: 2,
+    active: true,
+    createdAt: '2026-01-01T00:00:00Z',
+    updatedAt: '2026-11-27T00:00:00Z'
+  },
+  {
+    id: 'slide-3',
+    taglinePill: 'Exclusive Independent Living',
+    heading: 'Own Your Dream Independent House',
+    subtitle: 'Spacious Compounds | 100% Vastu | Private Terraces',
+    description: 'Standalone luxury residences and duplex houses with dedicated car porch, private gardens, and peaceful residential layouts across Hyderabad.',
+    buttonText: 'Explore Houses',
+    buttonUrl: '/buy-a-property?type=independent-house',
+    desktopImage: '/assets/hero-slide-3-houses.png',
+    mobileImage: '/assets/hero-slide-3-houses-mobile.png',
+    displayOrder: 3,
+    active: true,
+    createdAt: '2026-01-01T00:00:00Z',
+    updatedAt: '2026-11-27T00:00:00Z'
+  },
+  {
+    id: 'slide-4',
+    taglinePill: 'Elite Gated Resort Living',
+    heading: 'Experience Gated Community Villas',
+    subtitle: 'Triplex Villas | Private Swimming Pools | 24/7 Security',
+    description: 'Ultra-luxurious gated villa communities designed for supreme privacy, opulent architecture, and serene resort-style living.',
+    buttonText: 'Explore Luxury Villas',
+    buttonUrl: '/buy-a-property?type=gated-community-villas',
+    desktopImage: '/assets/hero-slide-4-villas.png',
+    mobileImage: '/assets/hero-slide-4-villas-mobile.png',
+    displayOrder: 4,
+    active: true,
+    createdAt: '2026-01-01T00:00:00Z',
+    updatedAt: '2026-11-27T00:00:00Z'
+  }
+];
+
+export const initialTestimonials = [
+  {
+    id: 'test-1',
+    name: 'Vikramaditya Reddy',
+    role: 'NRI Investor (Dallas, USA)',
+    location: 'Choutuppal RRR & NH-65 Belt',
+    property: 'Open Plot in HMDA Gated Layout',
+    rating: 5,
+    avatar: 'VR',
+    avatarBg: 'bg-emerald-600',
+    review: 'Being in Dallas, I was initially anxious about buying land in Hyderabad remotely. Founder & CEO D. Suresh Baabu personally walked me through every micro-market detail on video call. They handled the Indian Embassy SPoA and sub-registrar registration seamlessly. The registered documents were delivered safely to my family. Absolute integrity!',
+    displayOrder: 1,
+    active: true
+  },
+  {
+    id: 'test-2',
+    name: 'P. Rajesh & Sunitha',
+    role: 'Tech Lead & Architect (Financial District)',
+    location: 'Yacharam (Near Bharat Future City)',
+    property: '200 Sq. Yds DTCP Gated Plot',
+    rating: 5,
+    avatar: 'RS',
+    avatarBg: 'bg-blue-600',
+    review: 'We purchased a 200 sq. yard plot in Yacharam. The title verification was 100% spotless with complete 30-year link records. Their banking desk even helped us get SBI plot loan clearance in just 6 days without running around. Highly recommended for genuine land advisory!',
+    displayOrder: 2,
+    active: true
+  },
+  {
+    id: 'test-3',
+    name: 'Sanjay Mehta',
+    role: 'NRI Investor (Dubai, UAE)',
+    location: 'Shamshabad Airport Zone',
+    property: 'HMDA Commercial & Residential Plots',
+    rating: 5,
+    avatar: 'SM',
+    avatarBg: 'bg-amber-600',
+    review: 'Super Best Properties is hands down the benchmark for NRI property investment in Telangana. They sent live drone footage of the exact plot, GPS boundary markings, and RERA certificates. Outstanding execution and zero middleman markups.',
+    displayOrder: 3,
+    active: true
+  },
+  {
+    id: 'test-4',
+    name: 'Dr. K. Srinivas Rao',
+    role: 'Senior Consultant (Hyderabad)',
+    location: 'LB Nagar Metro Corridor',
+    property: 'Commercial Showroom Space',
+    rating: 5,
+    avatar: 'SR',
+    avatarBg: 'bg-purple-600',
+    review: "Founder & CEO D. Suresh Baabu's 25+ years of real estate foresight saved us from overpaying on our commercial purchase. His transparent guidance on revenue records, road widening master plans, and municipal permissions gave us total confidence.",
+    displayOrder: 4,
+    active: true
+  },
+  {
+    id: 'test-5',
+    name: 'Harish Chenna',
+    role: 'Software Director (London, UK)',
+    location: 'Ghatkesar Highway Belt',
+    property: 'Premium Plotted Layout',
+    rating: 5,
+    avatar: 'HC',
+    avatarBg: 'bg-rose-600',
+    review: 'From London, investing in Hyderabad was completely effortless. Clear TG RERA layout permissions, live video walkthroughs, and prompt WhatsApp updates at every stage. Best real estate consultancy in Telangana!',
+    displayOrder: 5,
+    active: true
+  }
+];
+
+export const initialSettings = {
+  siteName: 'SUPER BEST PROPERTIES',
+  tagline: 'Building Opportunities. Creating Wealth.',
+  subTagline: 'PLOTS | FLATS | HOUSES | VILLAS',
+  phone: '+91 7075539189',
+  whatsappNumber: '917075539189',
+  email: 'info.superbestproperties@gmail.com',
+  address: 'H.No 5-5-35/193, Prashanth Nagar, Vanasthalipuram, Hyderabad, Telangana 500070',
+  googleMapsUrl: 'https://maps.google.com/?q=Vanasthalipuram,Hyderabad',
+  headerAnnouncement: 'RERA & HMDA Approved Layouts in Hyderabad Growth Corridors',
+  facebookUrl: 'https://www.facebook.com/superbestproperties',
+  instagramUrl: 'https://www.instagram.com/info.superbestproperties/',
+  linkedinUrl: 'https://www.linkedin.com/company/69665852/',
+  youtubeUrl: 'https://www.youtube.com/@superbestproperties',
+  seoTitle: 'SUPER BEST PROPERTIES | Real Estate Advisory & Property Solutions | Plots, Flats, Houses, Villas',
+  seoDescription: 'Super Best Properties - Your trusted partner in real estate advisory & property solutions across Hyderabad & Telangana. HMDA, DTCP & GHMC approved plots, flats, luxury villas, and commercial spaces.',
+  seoKeywords: 'Super Best Properties, Hyderabad Real Estate, Plots in Hyderabad, Flats in Hyderabad, Villas in Hyderabad, Vanasthalipuram real estate, D. Suresh Baabu',
+  canonicalUrl: 'https://superbestproperties.com/',
+  ogImage: '/assets/logo.png'
+};
+
 export const initialSiteContent = {
   companyName: 'SUPER BEST PROPERTIES',
   tagline: 'Building Opportunities. Creating Wealth.',
   subTagline: 'PLOTS | FLATS | HOUSES | VILLAS',
-  phone: '7075539189',
-  address: 'Vanasthalipuram Main Road, Hyderabad, Telangana – 500070',
+  phone: '+91 7075539189',
+  email: 'info.superbestproperties@gmail.com',
+  address: 'H.No 5-5-35/193, Prashanth Nagar, Vanasthalipuram, Hyderabad, Telangana 500070',
   heroHeading: 'Find Your Perfect Property',
   heroSubHeading: 'Plots | Flats | Houses | Villas',
   heroDescription: 'Your dream property is just a search away.',
   aboutUsSummary: 'Super Best Properties is a professional real estate advisory and property solutions firm dedicated to helping individuals, families and investors make informed, confident and value-driven property decisions. With a strong understanding of the real estate landscape across Hyderabad and Telangana, we offer comprehensive guidance and access to opportunities across residential, commercial and investment properties.',
+  mission: 'To deliver transparent, reliable and high-yield real estate opportunities through ethical practices, verified legal documentation and client-first advisory.',
+  vision: 'To be the most trusted and preferred property advisory firm in Hyderabad and Telangana, recognized for integrity, market insight and enduring client wealth creation.',
   founder: {
     name: 'D. Suresh Baabu',
+    role: 'Founder & CEO',
     image: '/assets/founder.png',
     qualifications: 'B.Com, MHRM, PGDCA, PGDBM, Diploma in Film Making, Diploma in Labour & Administrative Law.',
     profile: 'A Multi-Solopreneur – Living Many Dreams at Once.',
     experience: 'Over 25+ Years of Versatile Experience in Various Industrial Sectors.'
+  },
+  whyChooseUs: [
+    { title: '100% Clear Titles', description: 'Every layout strictly vetted for HMDA, DTCP, and TG RERA approvals.' },
+    { title: '25+ Years Experience', description: 'Guided by veteran leadership with deep knowledge of Hyderabad growth zones.' },
+    { title: 'Zero Litigation Risk', description: 'Comprehensive 30-year link document verification before customer commitment.' },
+    { title: 'End-to-End Assistance', description: 'Chauffeured site visits, bank loan processing, and sub-registrar registration.' }
+  ],
+  stats: {
+    happyClients: '5,000+',
+    yearsExperience: '25+',
+    acresDeveloped: '1,200+',
+    reraCompliant: '100%'
   }
 };
 

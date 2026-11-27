@@ -3,4 +3,5 @@ Allow: /
 Disallow: /admin/
 Disallow: /admin
 
+Sitemap: https://www.superbestproperties.com/sitemap.xml
 Sitemap: https://superbestproperties.com/sitemap.xml

@@ -2,65 +2,36 @@ import React, { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowRight, ChevronLeft, ChevronRight, Sparkles, MessageCircle } from 'lucide-react';
 import SearchBar from './SearchBar';
+import { api } from '../services/api';
+import { initialSliders } from '../data/mockData';
 
 export default function HeroSection({ onSearch }) {
   const [currentSlide, setCurrentSlide] = useState(0);
   const [isPaused, setIsPaused] = useState(false);
+  const [slides, setSlides] = useState(initialSliders);
 
-  const slides = [
-    {
-      id: 'plots',
-      taglinePill: 'HMDA & DTCP Approved Plots',
-      titlePart1: 'Invest In',
-      titlePart2: 'Prime Open Plots',
-      subtitle: 'Clear Titles | Immediate Registration | High ROI',
-      description: 'Strategic open plots in Tellapur, Shamshabad, and Kompally growth corridors with 40-60ft BT roads and 100% clear legal documentation.',
-      ctaText: 'Explore Open Plots',
-      ctaLink: '/buy-a-property?type=plots',
-      desktopImage: '/assets/hero-slide-1-plots.png',
-      mobileImage: '/assets/hero-slide-1-plots-mobile.png'
-    },
-    {
-      id: 'flats',
-      taglinePill: 'Modern High-Rise Living',
-      titlePart1: 'Discover',
-      titlePart2: 'Luxury Flats & Apartments',
-      subtitle: '2, 3 & 4 BHK | Gachibowli & Madhapur | Gated Amenities',
-      description: 'Contemporary apartments equipped with world-class clubhouses, swimming pools, fitness centers, and seamless IT corridor connectivity.',
-      ctaText: 'Explore Flats',
-      ctaLink: '/buy-a-property?type=flats',
-      desktopImage: '/assets/hero-slide-2-flats.png',
-      mobileImage: '/assets/hero-slide-2-flats-mobile.png'
-    },
-    {
-      id: 'houses',
-      taglinePill: 'Exclusive Independent Living',
-      titlePart1: 'Own Your Dream',
-      titlePart2: 'Independent House',
-      subtitle: 'Spacious Compounds | 100% Vastu | Private Terraces',
-      description: 'Standalone luxury residences and duplex houses with dedicated car porch, private gardens, and peaceful residential layouts across Hyderabad.',
-      ctaText: 'Explore Houses',
-      ctaLink: '/buy-a-property?type=independent-house',
-      desktopImage: '/assets/hero-slide-3-houses.png',
-      mobileImage: '/assets/hero-slide-3-houses-mobile.png'
-    },
-    {
-      id: 'villas',
-      taglinePill: 'Elite Gated Resort Living',
-      titlePart1: 'Experience',
-      titlePart2: 'Gated Community Villas',
-      subtitle: 'Triplex Villas | Private Swimming Pools | 24/7 Security',
-      description: 'Ultra-luxurious gated villa communities designed for supreme privacy, opulent architecture, and serene resort-style living.',
-      ctaText: 'Explore Luxury Villas',
-      ctaLink: '/buy-a-property?type=gated-community-villas',
-      desktopImage: '/assets/hero-slide-4-villas.png',
-      mobileImage: '/assets/hero-slide-4-villas-mobile.png'
+  useEffect(() => {
+    let isMounted = true;
+    async function loadSliders() {
+      try {
+        const fetched = await api.getSliders();
+        if (isMounted && Array.isArray(fetched)) {
+          const activeOnly = fetched.filter(s => s.active !== false);
+          if (activeOnly.length > 0) {
+            setSlides(activeOnly);
+          }
+        }
+      } catch (err) {
+        console.warn('Hero sliders fetch notice:', err);
+      }
     }
-  ];
+    loadSliders();
+    return () => { isMounted = false; };
+  }, []);
 
   // Automatic slide changer: switches every 4.5 seconds
   useEffect(() => {
-    if (isPaused) return;
+    if (isPaused || slides.length <= 1) return;
 
     const timer = setInterval(() => {
       setCurrentSlide((prev) => (prev + 1) % slides.length);
@@ -77,7 +48,19 @@ export default function HeroSection({ onSearch }) {
     setCurrentSlide((prev) => (prev - 1 + slides.length) % slides.length);
   };
 
-  const current = slides[currentSlide];
+  const safeSlideIndex = currentSlide >= slides.length ? 0 : currentSlide;
+  const current = slides[safeSlideIndex] || initialSliders[0];
+
+  // Helper for signature two-tone gold title rendering
+  const heading = current.heading || `${current.titlePart1 || ''} ${current.titlePart2 || ''}`.trim() || 'Prime Property Opportunities';
+  const words = heading.split(' ');
+  const part1 = current.titlePart1 || (words.length > 2 ? words.slice(0, 2).join(' ') : words[0] || '');
+  const part2 = current.titlePart2 || (words.length > 2 ? words.slice(2).join(' ') : words.slice(1).join(' ') || '');
+  const desktopImg = current.desktopImage || current.imageUrl || '/assets/hero-slide-1-plots.png';
+  const mobileImg = current.mobileImage || current.mobileImageUrl || desktopImg || '/assets/hero-slide-1-plots-mobile.png';
+  const ctaBtnText = current.ctaText || current.buttonText || 'Explore Now';
+  const ctaBtnLink = current.ctaLink || current.buttonUrl || '/buy-a-property';
+  const pillText = current.taglinePill || 'HMDA & DTCP Approved';
 
   return (
     <section 
@@ -93,11 +76,11 @@ export default function HeroSection({ onSearch }) {
         <div className="hidden md:block absolute inset-0 overflow-hidden">
           {slides.map((slide, index) => (
             <div
-              key={slide.id}
+              key={slide.id || index}
               className={`absolute inset-0 bg-cover bg-center transition-opacity duration-1000 ease-in-out ${
-                currentSlide === index ? 'opacity-100 scale-100' : 'opacity-0 scale-105'
+                safeSlideIndex === index ? 'opacity-100 scale-100' : 'opacity-0 scale-105'
               } transition-transform duration-[6000ms]`}
-              style={{ backgroundImage: `url('${slide.desktopImage}')` }}
+              style={{ backgroundImage: `url('${slide.desktopImage || slide.imageUrl || '/assets/hero-slide-1-plots.png'}')` }}
             >
               {/* High Contrast Gradient Overlay on left - guarantees 100% clear text visibility across all slides */}
               <div className="absolute inset-y-0 left-0 w-full lg:w-3/5 bg-gradient-to-r from-black/85 via-black/55 to-transparent"></div>
@@ -109,11 +92,11 @@ export default function HeroSection({ onSearch }) {
         <div className="md:hidden absolute inset-0 overflow-hidden">
           {slides.map((slide, index) => (
             <div
-              key={`mob-${slide.id}`}
+              key={`mob-${slide.id || index}`}
               className={`absolute inset-0 bg-cover bg-center transition-opacity duration-1000 ease-in-out ${
-                currentSlide === index ? 'opacity-100' : 'opacity-0'
+                safeSlideIndex === index ? 'opacity-100' : 'opacity-0'
               }`}
-              style={{ backgroundImage: `url('${slide.mobileImage}')` }}
+              style={{ backgroundImage: `url('${slide.mobileImage || slide.mobileImageUrl || slide.desktopImage || slide.imageUrl || '/assets/hero-slide-1-plots-mobile.png'}')` }}
             >
               {/* Mobile Deep Gradient Overlay - Clear and Legible */}
               <div className="absolute inset-0 bg-gradient-to-b from-black/80 via-black/55 to-black/85"></div>
@@ -128,23 +111,25 @@ export default function HeroSection({ onSearch }) {
             {/* Tagline / Subtitle Pill */}
             <div className="inline-flex items-center space-x-2 px-3.5 py-1.5 rounded-full bg-black/60 backdrop-blur-md border border-gold-400 text-gold-300 text-[11px] sm:text-xs font-bold uppercase tracking-wider shadow-lg">
               <Sparkles className="w-3.5 h-3.5 text-gold-400" />
-              <span className="text-gold-300 font-semibold">{current.taglinePill}</span>
+              <span className="text-gold-300 font-semibold">{pillText}</span>
             </div>
 
             {/* Main Headline */}
             <h1 className="text-3xl sm:text-5xl md:text-6xl lg:text-7xl font-serif font-black tracking-tight leading-[1.1] text-white drop-shadow-[0_4px_16px_rgba(0,0,0,0.95)]">
-              {current.titlePart1} <br />
+              {part1} <br />
               <span className="gold-gradient-text drop-shadow-[0_4px_16px_rgba(0,0,0,0.95)]">
-                {current.titlePart2}
+                {part2}
               </span>
             </h1>
 
             {/* Subtitle / Divider Line */}
-            <div className="flex items-center space-x-3 text-gold-300 font-extrabold text-xs sm:text-base md:text-lg drop-shadow-[0_2px_8px_rgba(0,0,0,0.95)]">
-              <div className="h-[2px] w-8 sm:w-16 bg-gold-400 shadow"></div>
-              <span className="tracking-wide text-gold-200">{current.subtitle}</span>
-              <div className="h-[2px] w-8 sm:w-16 bg-gold-400 shadow"></div>
-            </div>
+            {current.subtitle && (
+              <div className="flex items-center space-x-3 text-gold-300 font-extrabold text-xs sm:text-base md:text-lg drop-shadow-[0_2px_8px_rgba(0,0,0,0.95)]">
+                <div className="h-[2px] w-8 sm:w-16 bg-gold-400 shadow"></div>
+                <span className="tracking-wide text-gold-200">{current.subtitle}</span>
+                <div className="h-[2px] w-8 sm:w-16 bg-gold-400 shadow"></div>
+              </div>
+            )}
 
             {/* Description */}
             <p className="text-white text-xs sm:text-base md:text-lg font-medium leading-relaxed max-w-lg drop-shadow-[0_2px_10px_rgba(0,0,0,0.95)]">
@@ -154,10 +139,10 @@ export default function HeroSection({ onSearch }) {
             {/* Action Buttons */}
             <div className="pt-2 flex flex-wrap gap-3 items-center">
               <Link
-                to={current.ctaLink}
+                to={ctaBtnLink}
                 className="inline-flex items-center space-x-2 py-3 px-6 sm:px-8 rounded-full gold-gradient-btn text-black font-extrabold text-xs sm:text-sm tracking-wide shadow-2xl hover:shadow-gold-500/50 hover:scale-105 transition-all"
               >
-                <span>{current.ctaText}</span>
+                <span>{ctaBtnText}</span>
                 <ArrowRight className="w-4 h-4 text-black" />
               </Link>
 

@@ -1,71 +1,23 @@
-import React, { useRef } from 'react';
+import React, { useRef, useState, useEffect } from 'react';
 import { Star, Quote, CheckCircle2, ChevronLeft, ChevronRight, Sparkles, MapPin } from 'lucide-react';
+import { api } from '../services/api';
+import { initialTestimonials } from '../data/mockData';
 
 export default function ClientReviewsSection() {
   const scrollRef = useRef(null);
+  const [reviews, setReviews] = useState(initialTestimonials);
 
-  const reviews = [
-    {
-      name: 'Vikramaditya Reddy',
-      role: 'NRI Investor (Dallas, USA)',
-      location: 'Choutuppal RRR & NH-65 Belt',
-      property: 'Open Plot in HMDA Gated Layout',
-      rating: 5,
-      avatar: 'VR',
-      avatarBg: 'bg-emerald-600',
-      review: 'Being in Dallas, I was initially anxious about buying land in Hyderabad remotely. D. Suresh Baabu sir personally walked me through every micro-market detail on video call. They handled the Indian Embassy SPoA and sub-registrar registration seamlessly. The registered documents were delivered safely to my family. Absolute integrity!'
-    },
-    {
-      name: 'P. Rajesh & Sunitha',
-      role: 'Tech Lead & Architect (Financial District)',
-      location: 'Yacharam (Near Bharat Future City)',
-      property: '200 Sq. Yds DTCP Gated Plot',
-      rating: 5,
-      avatar: 'RS',
-      avatarBg: 'bg-blue-600',
-      review: 'We purchased a 200 sq. yard plot in Yacharam. The title verification was 100% spotless with complete 30-year link records. Their banking desk even helped us get SBI plot loan clearance in just 6 days without running around. Highly recommended for genuine land advisory!'
-    },
-    {
-      name: 'Sanjay Mehta',
-      role: 'NRI Investor (Dubai, UAE)',
-      location: 'Shamshabad Airport Zone',
-      property: 'HMDA Commercial & Residential Plots',
-      rating: 5,
-      avatar: 'SM',
-      avatarBg: 'bg-amber-600',
-      review: 'Super Best Properties is hands down the benchmark for NRI property investment in Telangana. They sent live drone footage of the exact plot, GPS boundary markings, and RERA certificates. Outstanding execution and zero middleman markups.'
-    },
-    {
-      name: 'Dr. K. Srinivas Rao',
-      role: 'Senior Consultant (Hyderabad)',
-      location: 'LB Nagar Metro Corridor',
-      property: 'Commercial Showroom Space',
-      rating: 5,
-      avatar: 'SR',
-      avatarBg: 'bg-purple-600',
-      review: "Suresh Baabu garu's 25+ years of real estate foresight saved us from overpaying on our commercial purchase. His transparent guidance on revenue records, road widening master plans, and municipal permissions gave us total confidence."
-    },
-    {
-      name: 'Harish Chenna',
-      role: 'Software Director (London, UK)',
-      location: 'Ghatkesar Highway Belt',
-      property: 'Premium Plotted Layout',
-      rating: 5,
-      avatar: 'HC',
-      avatarBg: 'bg-rose-600',
-      review: 'From London, investing in Hyderabad was completely effortless. Clear TG RERA layout permissions, live video walkthroughs, and prompt WhatsApp updates at every stage. Best real estate consultancy in Telangana!'
-    },
-    {
-      name: 'Anand Varma & Sneha',
-      role: 'Business Owner (Hyderabad)',
-      location: 'Kompally Corridor',
-      property: 'Gated Villa Community',
-      rating: 5,
-      avatar: 'AV',
-      avatarBg: 'bg-indigo-600',
-      review: 'What stood out the most was their ethical advisory. Instead of pushing any property, they clearly explained which areas had water-body buffer risks and guided us only towards 100% clear-title gated layouts. A true partner for life.'
-    }
-  ];
+  useEffect(() => {
+    let isMounted = true;
+    api.getTestimonials()
+      .then(data => {
+        if (isMounted && Array.isArray(data) && data.length > 0) {
+          setReviews(data);
+        }
+      })
+      .catch(() => {});
+    return () => { isMounted = false; };
+  }, []);
 
   // Duplicate reviews to create seamless infinite marquee loop
   const marqueeReviews = [...reviews, ...reviews];

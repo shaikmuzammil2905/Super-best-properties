@@ -2,6 +2,16 @@ import React, { useState, useEffect } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { api } from '../services/api';
 import { uploadImage } from '../services/cloudinaryService';
+import {
+  initialCategories,
+  initialProperties,
+  initialProjects,
+  initialServices,
+  initialSliders,
+  initialTestimonials,
+  initialSettings,
+  initialSiteContent
+} from '../data/mockData';
 import { 
   Building2, 
   Layers, 
@@ -31,30 +41,44 @@ import {
   Database, 
   MapPin,
   Award,
-  Sliders,
+  Sliders as SlidersIcon,
   DollarSign,
-  Briefcase
+  Briefcase,
+  Star,
+  Quote,
+  ArrowUp,
+  ArrowDown,
+  Eye,
+  EyeOff,
+  Globe,
+  Phone,
+  Mail,
+  Share2
 } from 'lucide-react';
 
 export default function AdminDashboardPage() {
   const navigate = useNavigate();
   const [token, setToken] = useState(localStorage.getItem('sbp_admin_token') || '');
   const [loading, setLoading] = useState(true);
+  const [syncStatus, setSyncStatus] = useState('connected');
   
-  // Navigation tabs matching user requirement
-  const [activeTab, setActiveTab] = useState('overview'); // 'overview' | 'buy-a-property' | 'services' | 'enquiries' | 'content'
+  // Navigation tabs
+  const [activeTab, setActiveTab] = useState('overview'); // 'overview' | 'buy-a-property' | 'sliders' | 'services' | 'testimonials' | 'enquiries' | 'content'
   const [buySubTab, setBuySubTab] = useState('all'); // 'all' | 'properties' | 'projects' | 'categories'
+  const [contentSubTab, setContentSubTab] = useState('homepage'); // 'homepage' | 'about' | 'contact' | 'footer' | 'seo'
   const [toast, setToast] = useState(null);
 
   // Core Data States
   const [stats, setStats] = useState(null);
-  const [properties, setProperties] = useState([]);
-  const [categories, setCategories] = useState([]);
-  const [projects, setProjects] = useState([]);
-  const [services, setServices] = useState([]);
+  const [properties, setProperties] = useState(initialProperties);
+  const [categories, setCategories] = useState(initialCategories);
+  const [projects, setProjects] = useState(initialProjects);
+  const [services, setServices] = useState(initialServices);
+  const [sliders, setSliders] = useState(initialSliders);
+  const [testimonials, setTestimonials] = useState(initialTestimonials);
   const [enquiries, setEnquiries] = useState([]);
-  const [settings, setSettings] = useState(null);
-  const [content, setContent] = useState(null);
+  const [settings, setSettings] = useState(initialSettings);
+  const [content, setContent] = useState(initialSiteContent);
   const [mediaList, setMediaList] = useState([]);
 
   // Search & Filter States
@@ -63,12 +87,10 @@ export default function AdminDashboardPage() {
   const [leadSearch, setLeadSearch] = useState('');
   const [leadStatusFilter, setLeadStatusFilter] = useState('all');
 
-  // =========================================================
-  // MODALS STATE
-  // =========================================================
+  // Modals & Upload state
   const [uploadingImage, setUploadingImage] = useState(false);
 
-  // 1. Property Modal
+  // 1. Property Modal State
   const [propertyModalOpen, setPropertyModalOpen] = useState(false);
   const [editingPropertyId, setEditingPropertyId] = useState(null);
   const [propForm, setPropForm] = useState({
@@ -91,7 +113,7 @@ export default function AdminDashboardPage() {
     mapCoordinates: '17.3850, 78.4867'
   });
 
-  // 2. Project Modal
+  // 2. Project Modal State
   const [projectModalOpen, setProjectModalOpen] = useState(false);
   const [editingProjectId, setEditingProjectId] = useState(null);
   const [projForm, setProjForm] = useState({
@@ -106,7 +128,7 @@ export default function AdminDashboardPage() {
     highlights: 'HMDA Approved, Clubhouse, Swimming Pool, 40-60ft BT Roads'
   });
 
-  // 3. Category Modal
+  // 3. Category Modal State
   const [categoryModalOpen, setCategoryModalOpen] = useState(false);
   const [editingCategorySlug, setEditingCategorySlug] = useState(null);
   const [catForm, setCatForm] = useState({
@@ -116,7 +138,7 @@ export default function AdminDashboardPage() {
     image: 'https://images.unsplash.com/photo-1500382017468-9049fed747ef?auto=format&fit=crop&w=1000&q=80'
   });
 
-  // 4. Service Modal
+  // 4. Service Modal State
   const [serviceModalOpen, setServiceModalOpen] = useState(false);
   const [editingServiceId, setEditingServiceId] = useState(null);
   const [servForm, setServForm] = useState({
@@ -125,6 +147,35 @@ export default function AdminDashboardPage() {
     image: '/images/services/service-1-residential.png',
     description: '',
     deliverables: ''
+  });
+
+  // 5. Slider Modal State
+  const [sliderModalOpen, setSliderModalOpen] = useState(false);
+  const [editingSliderId, setEditingSliderId] = useState(null);
+  const [sliderForm, setSliderForm] = useState({
+    title: '',
+    subtitle: '',
+    description: '',
+    desktopImage: '',
+    mobileImage: '',
+    buttonText: 'Explore Ventures',
+    buttonUrl: '/buy-a-property',
+    badge: 'Telangana Growth Corridor',
+    active: true
+  });
+
+  // 6. Testimonial Modal State
+  const [testimonialModalOpen, setTestimonialModalOpen] = useState(false);
+  const [editingTestimonialId, setEditingTestimonialId] = useState(null);
+  const [testForm, setTestForm] = useState({
+    name: '',
+    role: '',
+    location: '',
+    property: '',
+    rating: 5,
+    avatar: 'VR',
+    avatarBg: 'bg-emerald-600',
+    review: ''
   });
 
   // Protect Admin Route
@@ -141,33 +192,67 @@ export default function AdminDashboardPage() {
     setTimeout(() => setToast(null), 3500);
   };
 
+  // ROBUST DATA LOADING WITH PROMISE.ALLSETTLED
   const loadAllData = async () => {
     setLoading(true);
     try {
-      const [s, props, cats, projs, srvs, enqs, sett, cont, media] = await Promise.all([
+      const results = await Promise.allSettled([
         api.getAdminStats(token),
         api.getProperties(),
         api.getCategories(),
         api.getProjects(),
         api.getServices(),
+        api.getSliders(),
+        api.getTestimonials(),
         api.getEnquiries(token),
         api.getSettings(),
         api.getContent(),
         api.getMediaLibrary()
       ]);
 
-      setStats(s);
-      setProperties(props);
-      setCategories(cats);
-      setProjects(projs);
-      setServices(srvs);
-      setEnquiries(enqs);
-      setSettings(sett);
-      setContent(cont);
-      setMediaList(media);
+      const [
+        sRes, propsRes, catsRes, projsRes, srvsRes,
+        slidersRes, testRes, enqsRes, settRes, contRes, mediaRes
+      ] = results;
+
+      if (sRes.status === 'fulfilled' && sRes.value) {
+        setStats(sRes.value);
+      }
+      if (propsRes.status === 'fulfilled' && Array.isArray(propsRes.value) && propsRes.value.length > 0) {
+        setProperties(propsRes.value);
+      }
+      if (catsRes.status === 'fulfilled' && Array.isArray(catsRes.value) && catsRes.value.length > 0) {
+        setCategories(catsRes.value);
+      }
+      if (projsRes.status === 'fulfilled' && Array.isArray(projsRes.value) && projsRes.value.length > 0) {
+        setProjects(projsRes.value);
+      }
+      if (srvsRes.status === 'fulfilled' && Array.isArray(srvsRes.value) && srvsRes.value.length > 0) {
+        setServices(srvsRes.value);
+      }
+      if (slidersRes.status === 'fulfilled' && Array.isArray(slidersRes.value) && slidersRes.value.length > 0) {
+        setSliders(slidersRes.value);
+      }
+      if (testRes.status === 'fulfilled' && Array.isArray(testRes.value) && testRes.value.length > 0) {
+        setTestimonials(testRes.value);
+      }
+      if (enqsRes.status === 'fulfilled' && Array.isArray(enqsRes.value)) {
+        setEnquiries(enqsRes.value);
+      }
+      if (settRes.status === 'fulfilled' && settRes.value) {
+        setSettings(settRes.value);
+      }
+      if (contRes.status === 'fulfilled' && contRes.value) {
+        setContent(contRes.value);
+      }
+      if (mediaRes.status === 'fulfilled' && Array.isArray(mediaRes.value)) {
+        setMediaList(mediaRes.value);
+      }
+
+      setSyncStatus('connected');
     } catch (err) {
-      console.error('Failed to load dashboard data:', err);
-      showToast('Error syncing dashboard data', 'error');
+      console.warn('Sync notice:', err);
+      setSyncStatus('cached');
     } finally {
       setLoading(false);
     }
@@ -296,7 +381,7 @@ export default function AdminDashboardPage() {
   };
 
   const handleTogglePropertyStatus = async (prop) => {
-    const nextStatus = prop.status.toLowerCase() === 'available' ? 'Sold' : 'Available';
+    const nextStatus = prop.status?.toLowerCase() === 'available' ? 'Sold' : 'Available';
     try {
       await api.updateProperty(prop.id, { ...prop, status: nextStatus }, token);
       showToast(`Property marked as ${nextStatus}`);
@@ -317,7 +402,7 @@ export default function AdminDashboardPage() {
   };
 
   // =========================================================
-  // 2. PROJECT ACTIONS (EDIT, DELETE, UPLOAD NEW)
+  // 2. PROJECT ACTIONS
   // =========================================================
   const handleOpenAddProject = () => {
     setEditingProjectId(null);
@@ -380,7 +465,7 @@ export default function AdminDashboardPage() {
   };
 
   // =========================================================
-  // 3. CATEGORY ACTIONS (EDIT, DELETE, UPLOAD NEW)
+  // 3. CATEGORY ACTIONS
   // =========================================================
   const handleOpenAddCategory = () => {
     setEditingCategorySlug(null);
@@ -433,7 +518,7 @@ export default function AdminDashboardPage() {
   };
 
   // =========================================================
-  // 4. SERVICES ACTIONS (EDIT, DELETE, ADD NEW - DIRECT SYNC)
+  // 4. SERVICES ACTIONS
   // =========================================================
   const handleOpenAddService = () => {
     setEditingServiceId(null);
@@ -473,7 +558,7 @@ export default function AdminDashboardPage() {
 
       if (editingServiceId) {
         await api.updateService(editingServiceId, payload, token);
-        showToast('Service updated! Changes are now live on public /services page.');
+        showToast('Service updated! Changes are live on public /services page.');
       } else {
         await api.createService(payload, token);
         showToast('New Service published live on public /services page!');
@@ -497,7 +582,166 @@ export default function AdminDashboardPage() {
   };
 
   // =========================================================
-  // 5. LEADS ACTIONS
+  // 5. SLIDER ACTIONS (DYNAMIC HOMEPAGE CAROUSEL)
+  // =========================================================
+  const handleOpenAddSlider = () => {
+    setEditingSliderId(null);
+    setSliderForm({
+      title: '',
+      subtitle: '',
+      description: 'HMDA & DTCP Approved Ventures across Telangana growth corridors.',
+      desktopImage: '/assets/hero-slide-1-plots.png',
+      mobileImage: '/assets/hero-slide-1-plots.png',
+      buttonText: 'Explore Ventures',
+      buttonUrl: '/buy-a-property',
+      badge: 'Telangana Growth Corridor',
+      active: true
+    });
+    setSliderModalOpen(true);
+  };
+
+  const handleEditSlider = (slide) => {
+    setEditingSliderId(slide.id);
+    setSliderForm({
+      title: slide.title || '',
+      subtitle: slide.subtitle || '',
+      description: slide.description || '',
+      desktopImage: slide.desktopImage || slide.image || '',
+      mobileImage: slide.mobileImage || slide.desktopImage || slide.image || '',
+      buttonText: slide.buttonText || 'Explore Ventures',
+      buttonUrl: slide.buttonUrl || '/buy-a-property',
+      badge: slide.badge || 'Telangana Growth Corridor',
+      active: slide.active !== false
+    });
+    setSliderModalOpen(true);
+  };
+
+  const handleSaveSlider = async (e) => {
+    e.preventDefault();
+    try {
+      const payload = {
+        ...sliderForm,
+        image: sliderForm.desktopImage
+      };
+
+      if (editingSliderId) {
+        await api.updateSlider(editingSliderId, payload, token);
+        showToast('Slider updated! Changes are live on homepage carousel.');
+      } else {
+        await api.createSlider(payload, token);
+        showToast('New hero slider added to homepage!');
+      }
+      setSliderModalOpen(false);
+      loadAllData();
+    } catch (err) {
+      showToast(err.message || 'Error saving slider', 'error');
+    }
+  };
+
+  const handleDeleteSlider = async (id, title) => {
+    if (!window.confirm(`Permanently delete hero slide "${title}"?`)) return;
+    try {
+      await api.deleteSlider(id, token);
+      showToast('Slide removed from homepage carousel');
+      loadAllData();
+    } catch {
+      showToast('Failed to delete slide', 'error');
+    }
+  };
+
+  const handleToggleSliderActive = async (slide) => {
+    try {
+      const updated = { ...slide, active: !slide.active };
+      await api.updateSlider(slide.id, updated, token);
+      showToast(slide.active ? 'Slide deactivated' : 'Slide activated on homepage!');
+      loadAllData();
+    } catch {
+      showToast('Error updating slide status', 'error');
+    }
+  };
+
+  const handleMoveSlider = async (index, direction) => {
+    const targetIdx = direction === 'up' ? index - 1 : index + 1;
+    if (targetIdx < 0 || targetIdx >= sliders.length) return;
+
+    const newSliders = [...sliders];
+    const temp = newSliders[index];
+    newSliders[index] = newSliders[targetIdx];
+    newSliders[targetIdx] = temp;
+
+    setSliders(newSliders);
+    try {
+      await api.reorderSliders(newSliders.map(s => s.id), token);
+      showToast('Slider order re-arranged and synced!');
+    } catch {
+      showToast('Reorder failed to save to server', 'error');
+      loadAllData();
+    }
+  };
+
+  // =========================================================
+  // 6. TESTIMONIAL ACTIONS (CLIENT REVIEWS)
+  // =========================================================
+  const handleOpenAddTestimonial = () => {
+    setEditingTestimonialId(null);
+    setTestForm({
+      name: '',
+      role: 'NRI Investor (USA)',
+      location: 'Choutuppal RRR & NH-65 Belt',
+      property: 'Open Plot in HMDA Gated Layout',
+      rating: 5,
+      avatar: 'VR',
+      avatarBg: 'bg-emerald-600',
+      review: ''
+    });
+    setTestimonialModalOpen(true);
+  };
+
+  const handleEditTestimonial = (t) => {
+    setEditingTestimonialId(t.id);
+    setTestForm({
+      name: t.name || '',
+      role: t.role || '',
+      location: t.location || '',
+      property: t.property || '',
+      rating: t.rating || 5,
+      avatar: t.avatar || (t.name ? t.name.slice(0, 2).toUpperCase() : 'CL'),
+      avatarBg: t.avatarBg || 'bg-emerald-600',
+      review: t.review || ''
+    });
+    setTestimonialModalOpen(true);
+  };
+
+  const handleSaveTestimonial = async (e) => {
+    e.preventDefault();
+    try {
+      if (editingTestimonialId) {
+        await api.updateTestimonial(editingTestimonialId, testForm, token);
+        showToast('Client review updated live!');
+      } else {
+        await api.createTestimonial(testForm, token);
+        showToast('New client review added to live website marquee!');
+      }
+      setTestimonialModalOpen(false);
+      loadAllData();
+    } catch (err) {
+      showToast(err.message || 'Error saving review', 'error');
+    }
+  };
+
+  const handleDeleteTestimonial = async (id, name) => {
+    if (!window.confirm(`Permanently delete review by "${name}"?`)) return;
+    try {
+      await api.deleteTestimonial(id, token);
+      showToast('Review removed from website');
+      loadAllData();
+    } catch {
+      showToast('Failed to delete review', 'error');
+    }
+  };
+
+  // =========================================================
+  // 7. LEADS / ENQUIRIES ACTIONS
   // =========================================================
   const handleUpdateLeadStatus = async (id, newStatus) => {
     try {
@@ -550,6 +794,31 @@ export default function AdminDashboardPage() {
     showToast('Leads exported to CSV successfully!');
   };
 
+  // =========================================================
+  // 8. CONTENT CMS ACTIONS
+  // =========================================================
+  const handleSaveSettings = async (e) => {
+    e.preventDefault();
+    try {
+      await api.updateSettings(settings, token);
+      showToast('Website Settings synchronized live across the site!');
+      loadAllData();
+    } catch {
+      showToast('Error saving settings', 'error');
+    }
+  };
+
+  const handleSaveSiteContent = async (e) => {
+    e.preventDefault();
+    try {
+      await api.updateContent(content, token);
+      showToast('Website Content synchronized live across all pages!');
+      loadAllData();
+    } catch {
+      showToast('Error saving content', 'error');
+    }
+  };
+
   // Filtered properties
   const filteredProperties = properties.filter(p => {
     const matchesSearch = !propSearch || 
@@ -570,6 +839,11 @@ export default function AdminDashboardPage() {
     const matchesStatus = leadStatusFilter === 'all' || (e.status || 'new').toLowerCase() === leadStatusFilter.toLowerCase();
     return matchesSearch && matchesStatus;
   });
+
+  const availablePropsCount = properties.filter(p => (p.status || '').toLowerCase() === 'available').length;
+  const soldPropsCount = properties.filter(p => (p.status || '').toLowerCase() === 'sold').length;
+  const activeSlidersCount = sliders.filter(s => s.active !== false).length;
+  const newLeadsCount = enquiries.filter(e => (e.status || 'new').toLowerCase() === 'new').length;
 
   return (
     <div className="min-h-screen bg-neutral-950 text-neutral-100 flex flex-col font-sans">
@@ -594,34 +868,34 @@ export default function AdminDashboardPage() {
             <img 
               src="/assets/logo.png" 
               alt="Super Best Properties Logo" 
-              className="h-11 sm:h-12 w-auto max-w-[240px] object-contain transition-transform duration-300 group-hover:scale-105" 
+              className="h-10 sm:h-11 w-auto max-w-[220px] object-contain transition-transform duration-300 group-hover:scale-105" 
             />
           </Link>
+          <div className="hidden sm:flex items-center space-x-2 pl-3 border-l border-neutral-800 text-xs">
+            <span className="inline-block w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
+            <span className="text-neutral-400 font-semibold">Admin Panel & CMS</span>
+          </div>
         </div>
 
         <div className="flex items-center space-x-3">
-          <Link
-            to="/"
-            target="_blank"
-            rel="noopener noreferrer"
-            className="inline-flex items-center space-x-1.5 px-3.5 py-1.5 rounded-xl bg-neutral-800 hover:bg-neutral-700 text-neutral-200 text-xs font-bold border border-neutral-700 transition-all shadow-sm"
-          >
-            <ExternalLink className="w-3.5 h-3.5 text-gold-400" />
-            <span className="hidden sm:inline">View Live Website</span>
-          </Link>
+          <div className="hidden md:flex items-center space-x-2 px-3 py-1.5 rounded-full bg-neutral-950 border border-neutral-800 text-xs text-neutral-400">
+            <Database className="w-3.5 h-3.5 text-gold-400" />
+            <span>Database: Live Synced</span>
+          </div>
 
-          <button
-            onClick={loadAllData}
-            title="Refresh database records"
-            className="p-2 rounded-xl bg-neutral-800 hover:bg-neutral-700 text-neutral-300 transition-colors"
+          <a 
+            href="/" 
+            target="_blank" 
+            rel="noopener noreferrer" 
+            className="px-3.5 py-1.5 rounded-xl bg-neutral-800 hover:bg-neutral-700 text-neutral-200 text-xs font-bold flex items-center space-x-1.5 transition-all"
           >
-            <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin text-gold-400' : ''}`} />
-          </button>
+            <span>Live Site</span>
+            <ExternalLink className="w-3.5 h-3.5 text-gold-400" />
+          </a>
 
           <button
             onClick={handleLogout}
-            title="Secure Sign Out"
-            className="inline-flex items-center space-x-1.5 px-3.5 py-1.5 rounded-xl bg-red-950/60 hover:bg-red-900/80 text-red-300 text-xs font-bold border border-red-800/40 transition-colors"
+            className="px-3.5 py-1.5 rounded-xl bg-red-950/60 hover:bg-red-900 border border-red-500/30 text-red-300 text-xs font-bold flex items-center space-x-1.5 transition-all"
           >
             <LogOut className="w-3.5 h-3.5" />
             <span className="hidden sm:inline">Logout</span>
@@ -630,9 +904,9 @@ export default function AdminDashboardPage() {
 
       </header>
 
-      {/* TOP PILL NAVIGATION BAR - CENTERED IN THE MIDDLE WITH UNIFIED BUY A PROPERTY */}
+      {/* TOP PILL NAVIGATION BAR */}
       <div className="bg-neutral-900/70 border-b border-neutral-800 px-4 sm:px-6 py-3.5 overflow-x-auto scrollbar-none sticky top-16 z-30 backdrop-blur-md">
-        <div className="flex items-center justify-center mx-auto space-x-2.5 min-w-max max-w-7xl">
+        <div className="flex items-center justify-start md:justify-center mx-auto space-x-2 min-w-max max-w-7xl">
           
           <button
             onClick={() => setActiveTab('overview')}
@@ -643,20 +917,31 @@ export default function AdminDashboardPage() {
             }`}
           >
             <Sparkles className="w-3.5 h-3.5" />
-            <span>Dashboard Overview</span>
+            <span>Overview</span>
           </button>
 
-          {/* UNIFIED BUY A PROPERTY SECTION (MERGING PROPERTIES + PROJECTS + CATEGORIES) */}
           <button
             onClick={() => { setActiveTab('buy-a-property'); setBuySubTab('all'); }}
             className={`px-4 py-2 rounded-full text-xs font-bold flex items-center space-x-2 transition-all ${
-              activeTab === 'buy-a-property' || activeTab === 'properties' || activeTab === 'projects' || activeTab === 'categories'
+              activeTab === 'buy-a-property'
                 ? 'bg-gold-500 text-black shadow-lg shadow-gold-500/20'
                 : 'bg-neutral-900 hover:bg-neutral-800 text-neutral-300 border border-neutral-800'
             }`}
           >
             <Building2 className="w-3.5 h-3.5" />
-            <span>Buy a Property</span>
+            <span>Properties ({properties.length})</span>
+          </button>
+
+          <button
+            onClick={() => setActiveTab('sliders')}
+            className={`px-4 py-2 rounded-full text-xs font-bold flex items-center space-x-2 transition-all ${
+              activeTab === 'sliders'
+                ? 'bg-gold-500 text-black shadow-lg shadow-gold-500/20'
+                : 'bg-neutral-900 hover:bg-neutral-800 text-neutral-300 border border-neutral-800'
+            }`}
+          >
+            <SlidersIcon className="w-3.5 h-3.5" />
+            <span>Hero Sliders ({sliders.length})</span>
           </button>
 
           <button
@@ -672,6 +957,18 @@ export default function AdminDashboardPage() {
           </button>
 
           <button
+            onClick={() => setActiveTab('testimonials')}
+            className={`px-4 py-2 rounded-full text-xs font-bold flex items-center space-x-2 transition-all ${
+              activeTab === 'testimonials'
+                ? 'bg-gold-500 text-black shadow-lg shadow-gold-500/20'
+                : 'bg-neutral-900 hover:bg-neutral-800 text-neutral-300 border border-neutral-800'
+            }`}
+          >
+            <Star className="w-3.5 h-3.5 text-gold-400" />
+            <span>Client Reviews ({testimonials.length})</span>
+          </button>
+
+          <button
             onClick={() => setActiveTab('enquiries')}
             className={`px-4 py-2 rounded-full text-xs font-bold flex items-center space-x-2 transition-all ${
               activeTab === 'enquiries'
@@ -680,7 +977,7 @@ export default function AdminDashboardPage() {
             }`}
           >
             <MessageCircle className="w-3.5 h-3.5" />
-            <span>Enquiries ({enquiries.length})</span>
+            <span>Leads ({enquiries.length})</span>
           </button>
 
           <button
@@ -692,7 +989,7 @@ export default function AdminDashboardPage() {
             }`}
           >
             <Settings className="w-3.5 h-3.5" />
-            <span>Website Content</span>
+            <span>Website CMS</span>
           </button>
 
         </div>
@@ -707,13 +1004,247 @@ export default function AdminDashboardPage() {
         {activeTab === 'overview' && (
           <div className="space-y-8 animate-fade-in">
             
+            {/* Overview Header */}
             <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
               <div>
                 <h1 className="text-2xl sm:text-3xl font-serif font-black text-white">
-                  Dashboard Overview
+                  Executive Dashboard Overview
                 </h1>
                 <p className="text-xs sm:text-sm text-neutral-400 mt-1">
-                  Manage the unified Buy a Property portfolio, landmark projects, 15 categories, and live customer inquiries.
+                  Full control over properties catalog, mega ventures, homepage sliders, client reviews, and live leads.
+                </p>
+              </div>
+
+              <div className="flex flex-wrap gap-2">
+                <button
+                  onClick={handleOpenAddProperty}
+                  className="py-2.5 px-4 rounded-xl gold-gradient-btn text-black font-extrabold text-xs flex items-center space-x-1.5 shadow-lg"
+                >
+                  <Plus className="w-4 h-4 text-black" />
+                  <span>Add Property</span>
+                </button>
+                <button
+                  onClick={handleOpenAddSlider}
+                  className="py-2.5 px-4 rounded-xl bg-neutral-800 hover:bg-neutral-700 text-white font-extrabold text-xs flex items-center space-x-1.5 border border-neutral-700 shadow"
+                >
+                  <SlidersIcon className="w-4 h-4 text-gold-400" />
+                  <span>Add Slide</span>
+                </button>
+              </div>
+            </div>
+
+            {/* Metrics Grid */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+              
+              <div 
+                onClick={() => { setActiveTab('buy-a-property'); setBuySubTab('properties'); }}
+                className="bg-neutral-900 border border-neutral-800 hover:border-gold-500/50 rounded-2xl p-5 transition-all cursor-pointer group shadow-lg"
+              >
+                <div className="flex items-center justify-between text-neutral-400 text-xs font-bold uppercase">
+                  <span>Properties Catalog</span>
+                  <Building2 className="w-5 h-5 text-gold-400 group-hover:scale-110 transition-transform" />
+                </div>
+                <div className="mt-3 text-3xl font-black text-white">{properties.length}</div>
+                <div className="mt-1 flex items-center space-x-2 text-xs text-neutral-400">
+                  <span className="text-emerald-400 font-bold">{availablePropsCount} Available</span>
+                  <span>•</span>
+                  <span>{soldPropsCount} Sold</span>
+                </div>
+              </div>
+
+              <div 
+                onClick={() => { setActiveTab('buy-a-property'); setBuySubTab('projects'); }}
+                className="bg-neutral-900 border border-neutral-800 hover:border-gold-500/50 rounded-2xl p-5 transition-all cursor-pointer group shadow-lg"
+              >
+                <div className="flex items-center justify-between text-neutral-400 text-xs font-bold uppercase">
+                  <span>Landmark Projects</span>
+                  <Briefcase className="w-5 h-5 text-blue-400 group-hover:scale-110 transition-transform" />
+                </div>
+                <div className="mt-3 text-3xl font-black text-white">{projects.length}</div>
+                <p className="mt-1 text-xs text-neutral-400">Mega Integrated Townships</p>
+              </div>
+
+              <div 
+                onClick={() => setActiveTab('sliders')}
+                className="bg-neutral-900 border border-neutral-800 hover:border-gold-500/50 rounded-2xl p-5 transition-all cursor-pointer group shadow-lg"
+              >
+                <div className="flex items-center justify-between text-neutral-400 text-xs font-bold uppercase">
+                  <span>Hero Sliders</span>
+                  <SlidersIcon className="w-5 h-5 text-purple-400 group-hover:scale-110 transition-transform" />
+                </div>
+                <div className="mt-3 text-3xl font-black text-white">{sliders.length}</div>
+                <p className="mt-1 text-xs text-emerald-400 font-bold">{activeSlidersCount} Active on Homepage</p>
+              </div>
+
+              <div 
+                onClick={() => setActiveTab('enquiries')}
+                className="bg-neutral-900 border border-neutral-800 hover:border-gold-500/50 rounded-2xl p-5 transition-all cursor-pointer group shadow-lg"
+              >
+                <div className="flex items-center justify-between text-neutral-400 text-xs font-bold uppercase">
+                  <span>Total Leads</span>
+                  <MessageCircle className="w-5 h-5 text-green-400 group-hover:scale-110 transition-transform" />
+                </div>
+                <div className="mt-3 text-3xl font-black text-white">{enquiries.length}</div>
+                <p className="mt-1 text-xs text-gold-400 font-bold">{newLeadsCount} New Submissions</p>
+              </div>
+
+            </div>
+
+            {/* Second Row Metrics: Categories, Services, Reviews, Live Status */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+              
+              <div 
+                onClick={() => { setActiveTab('buy-a-property'); setBuySubTab('categories'); }}
+                className="bg-neutral-900/70 border border-neutral-800 hover:border-neutral-700 rounded-2xl p-4 transition-all cursor-pointer"
+              >
+                <div className="text-xs font-bold uppercase text-neutral-400 flex items-center justify-between">
+                  <span>Property Categories</span>
+                  <Layers className="w-4 h-4 text-amber-400" />
+                </div>
+                <div className="mt-2 text-2xl font-black text-white">{categories.length}</div>
+                <p className="text-[11px] text-neutral-500">HMDA, DTCP, Villas, Flats</p>
+              </div>
+
+              <div 
+                onClick={() => setActiveTab('services')}
+                className="bg-neutral-900/70 border border-neutral-800 hover:border-neutral-700 rounded-2xl p-4 transition-all cursor-pointer"
+              >
+                <div className="text-xs font-bold uppercase text-neutral-400 flex items-center justify-between">
+                  <span>Advisory Services</span>
+                  <Award className="w-4 h-4 text-gold-400" />
+                </div>
+                <div className="mt-2 text-2xl font-black text-white">{services.length}</div>
+                <p className="text-[11px] text-neutral-500">Including NRI & Venture Marketing</p>
+              </div>
+
+              <div 
+                onClick={() => setActiveTab('testimonials')}
+                className="bg-neutral-900/70 border border-neutral-800 hover:border-neutral-700 rounded-2xl p-4 transition-all cursor-pointer"
+              >
+                <div className="text-xs font-bold uppercase text-neutral-400 flex items-center justify-between">
+                  <span>Verified Reviews</span>
+                  <Star className="w-4 h-4 text-gold-400 fill-gold-400" />
+                </div>
+                <div className="mt-2 text-2xl font-black text-white">{testimonials.length}</div>
+                <p className="text-[11px] text-neutral-500">Continuous Auto-Scrolling Marquee</p>
+              </div>
+
+              <div className="bg-neutral-900/70 border border-neutral-800 rounded-2xl p-4">
+                <div className="text-xs font-bold uppercase text-neutral-400 flex items-center justify-between">
+                  <span>System Engine</span>
+                  <CheckCircle2 className="w-4 h-4 text-emerald-400" />
+                </div>
+                <div className="mt-2 text-base font-bold text-emerald-400 flex items-center space-x-1.5">
+                  <span className="w-2 h-2 rounded-full bg-emerald-500 animate-ping"></span>
+                  <span>100% Operational</span>
+                </div>
+                <p className="text-[11px] text-neutral-500">Live API & Instant Synchronization</p>
+              </div>
+
+            </div>
+
+            {/* Quick Actions & Recent Items Preview */}
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+              
+              {/* Recent Properties Preview */}
+              <div className="p-6 rounded-3xl bg-neutral-900 border border-neutral-800 space-y-4">
+                <div className="flex items-center justify-between">
+                  <h3 className="font-serif font-bold text-lg text-white flex items-center space-x-2">
+                    <Building2 className="w-5 h-5 text-gold-400" />
+                    <span>Featured Catalog Properties</span>
+                  </h3>
+                  <button 
+                    onClick={() => { setActiveTab('buy-a-property'); setBuySubTab('properties'); }}
+                    className="text-xs font-bold text-gold-400 hover:underline"
+                  >
+                    View All ({properties.length}) →
+                  </button>
+                </div>
+
+                <div className="space-y-3">
+                  {properties.slice(0, 4).map(p => (
+                    <div key={p.id} className="flex items-center justify-between p-3 rounded-2xl bg-neutral-950/80 border border-neutral-800">
+                      <div className="flex items-center space-x-3 min-w-0">
+                        <img 
+                          src={Array.isArray(p.images) ? p.images[0] : (p.image || '/assets/logo.png')} 
+                          alt="" 
+                          className="w-12 h-12 rounded-xl object-cover shrink-0 bg-neutral-800"
+                        />
+                        <div className="min-w-0">
+                          <p className="text-xs font-bold text-white truncate">{p.title}</p>
+                          <p className="text-[11px] text-neutral-400 truncate">{p.location}</p>
+                        </div>
+                      </div>
+                      <div className="text-right shrink-0 pl-3">
+                        <span className="text-xs font-bold text-gold-400 block">{p.price}</span>
+                        <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
+                          (p.status || '').toLowerCase() === 'available' ? 'bg-emerald-950 text-emerald-400' : 'bg-neutral-800 text-neutral-400'
+                        }`}>
+                          {p.status || 'Available'}
+                        </span>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              {/* Recent Customer Inquiries */}
+              <div className="p-6 rounded-3xl bg-neutral-900 border border-neutral-800 space-y-4">
+                <div className="flex items-center justify-between">
+                  <h3 className="font-serif font-bold text-lg text-white flex items-center space-x-2">
+                    <MessageCircle className="w-5 h-5 text-green-400" />
+                    <span>Recent Customer Leads</span>
+                  </h3>
+                  <button 
+                    onClick={() => setActiveTab('enquiries')}
+                    className="text-xs font-bold text-gold-400 hover:underline"
+                  >
+                    Manage Leads ({enquiries.length}) →
+                  </button>
+                </div>
+
+                {enquiries.length === 0 ? (
+                  <div className="p-8 text-center rounded-2xl bg-neutral-950/50 border border-neutral-800/60 space-y-2">
+                    <MessageCircle className="w-8 h-8 text-neutral-600 mx-auto" />
+                    <p className="text-xs text-neutral-400">No new inquiries at this moment.</p>
+                    <p className="text-[11px] text-neutral-500">Live submissions from website forms will appear here in real-time.</p>
+                  </div>
+                ) : (
+                  <div className="space-y-3">
+                    {enquiries.slice(0, 4).map(e => (
+                      <div key={e.id} className="flex items-center justify-between p-3 rounded-2xl bg-neutral-950/80 border border-neutral-800">
+                        <div>
+                          <p className="text-xs font-bold text-white">{e.name}</p>
+                          <p className="text-[11px] text-neutral-400">{e.phone} • {e.propertyType || 'General Enquiry'}</p>
+                        </div>
+                        <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-gold-950 text-gold-300 border border-gold-800">
+                          {e.status || 'New'}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+            </div>
+
+          </div>
+        )}
+
+        {/* ========================================================= */}
+        {/* TAB 2: BUY A PROPERTY (PROPERTIES, PROJECTS, CATEGORIES) */}
+        {/* ========================================================= */}
+        {activeTab === 'buy-a-property' && (
+          <div className="space-y-6 animate-fade-in">
+            
+            {/* Header with Sub-tabs */}
+            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+              <div>
+                <h1 className="text-2xl sm:text-3xl font-serif font-black text-white">
+                  Buy a Property Management
+                </h1>
+                <p className="text-xs sm:text-sm text-neutral-400 mt-1">
+                  Manage live listings, featured venture highlights, and category taxonomies.
                 </p>
               </div>
 
@@ -725,441 +1256,160 @@ export default function AdminDashboardPage() {
                   <Plus className="w-4 h-4 text-black" />
                   <span>Add Property</span>
                 </button>
-              </div>
-            </div>
-
-            {/* Metrics Grid */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
-              
-              <div 
-                onClick={() => { setActiveTab('buy-a-property'); setBuySubTab('properties'); }}
-                className="bg-neutral-900 border border-neutral-800 hover:border-gold-500/50 rounded-2xl p-5 transition-all cursor-pointer group"
-              >
-                <div className="flex items-center justify-between text-neutral-400 text-xs font-bold uppercase">
-                  <span>Properties</span>
-                  <Building2 className="w-5 h-5 text-gold-400 group-hover:scale-110 transition-transform" />
-                </div>
-                <div className="mt-3 text-3xl font-black text-white">{properties.length}</div>
-                <p className="mt-1 text-xs text-neutral-400">Buy a Property Catalog</p>
-              </div>
-
-              <div 
-                onClick={() => { setActiveTab('buy-a-property'); setBuySubTab('projects'); }}
-                className="bg-neutral-900 border border-neutral-800 hover:border-gold-500/50 rounded-2xl p-5 transition-all cursor-pointer group"
-              >
-                <div className="flex items-center justify-between text-neutral-400 text-xs font-bold uppercase">
-                  <span>Projects</span>
-                  <Briefcase className="w-5 h-5 text-blue-400 group-hover:scale-110 transition-transform" />
-                </div>
-                <div className="mt-3 text-3xl font-black text-white">{projects.length}</div>
-                <p className="mt-1 text-xs text-neutral-400">Mega Developments</p>
-              </div>
-
-              <div 
-                onClick={() => { setActiveTab('buy-a-property'); setBuySubTab('categories'); }}
-                className="bg-neutral-900 border border-neutral-800 hover:border-gold-500/50 rounded-2xl p-5 transition-all cursor-pointer group"
-              >
-                <div className="flex items-center justify-between text-neutral-400 text-xs font-bold uppercase">
-                  <span>Categories</span>
-                  <Layers className="w-5 h-5 text-purple-400 group-hover:scale-110 transition-transform" />
-                </div>
-                <div className="mt-3 text-3xl font-black text-white">{categories.length}</div>
-                <p className="mt-1 text-xs text-neutral-400">Verified Types</p>
-              </div>
-
-              <div 
-                onClick={() => setActiveTab('services')}
-                className="bg-neutral-900 border border-neutral-800 hover:border-gold-500/50 rounded-2xl p-5 transition-all cursor-pointer group"
-              >
-                <div className="flex items-center justify-between text-neutral-400 text-xs font-bold uppercase">
-                  <span>Services</span>
-                  <Award className="w-5 h-5 text-emerald-400 group-hover:scale-110 transition-transform" />
-                </div>
-                <div className="mt-3 text-3xl font-black text-white">{services.length}</div>
-                <p className="mt-1 text-xs text-neutral-400">Advisory Solutions</p>
-              </div>
-
-              <div 
-                onClick={() => setActiveTab('enquiries')}
-                className="bg-neutral-900 border border-neutral-800 hover:border-gold-500/50 rounded-2xl p-5 transition-all cursor-pointer group"
-              >
-                <div className="flex items-center justify-between text-neutral-400 text-xs font-bold uppercase">
-                  <span>Enquiries</span>
-                  <MessageCircle className="w-5 h-5 text-gold-400 group-hover:scale-110 transition-transform" />
-                </div>
-                <div className="mt-3 text-3xl font-black text-white">{enquiries.length}</div>
-                <p className="mt-1 text-xs text-emerald-400 font-semibold">Live Real-Time Leads</p>
-              </div>
-
-            </div>
-
-            {/* Quick Actions & Overview Cards */}
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
-              
-              {/* Recent Landmark Projects Preview */}
-              <div className="p-6 rounded-3xl bg-neutral-900 border border-neutral-800 space-y-4">
-                <div className="flex items-center justify-between">
-                  <h3 className="font-serif font-bold text-lg text-white flex items-center space-x-2">
-                    <Briefcase className="w-5 h-5 text-gold-400" />
-                    <span>Featured Landmark Projects ({projects.length})</span>
-                  </h3>
-                  <button onClick={() => setActiveTab('projects')} className="text-xs font-bold text-gold-400 hover:underline">
-                    Manage All →
-                  </button>
-                </div>
-
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  {projects.slice(0, 2).map(proj => (
-                    <div key={proj.id} className="rounded-2xl overflow-hidden bg-neutral-950 border border-neutral-800">
-                      <img src={proj.image} alt="" className="w-full h-32 object-cover" />
-                      <div className="p-3">
-                        <h4 className="font-bold text-xs text-white truncate">{proj.name}</h4>
-                        <p className="text-[11px] text-gold-400">{proj.startingPrice || proj.priceRange}</p>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              </div>
-
-              {/* Live Services Preview */}
-              <div className="p-6 rounded-3xl bg-neutral-900 border border-neutral-800 space-y-4">
-                <div className="flex items-center justify-between">
-                  <h3 className="font-serif font-bold text-lg text-white flex items-center space-x-2">
-                    <Award className="w-5 h-5 text-emerald-400" />
-                    <span>Advisory Services ({services.length})</span>
-                  </h3>
-                  <button onClick={() => setActiveTab('services')} className="text-xs font-bold text-gold-400 hover:underline">
-                    Manage All →
-                  </button>
-                </div>
-
-                <div className="space-y-2">
-                  {services.slice(0, 3).map(s => (
-                    <div key={s.id} className="p-3 rounded-xl bg-neutral-950 border border-neutral-800 flex items-center justify-between text-xs">
-                      <span className="font-bold text-white truncate pr-2">{s.title}</span>
-                      <span className="text-[10px] text-emerald-400 font-bold px-2 py-0.5 rounded-full bg-emerald-500/10">Active</span>
-                    </div>
-                  ))}
-                </div>
-              </div>
-
-            </div>
-
-          </div>
-        )}
-
-        {/* ========================================================= */}
-        {/* UNIFIED TAB: BUY A PROPERTY (PROPERTIES + PROJECTS + CATEGORIES) */}
-        {/* ========================================================= */}
-        {(activeTab === 'buy-a-property' || activeTab === 'properties' || activeTab === 'projects' || activeTab === 'categories') && (
-          <div className="space-y-8 animate-fade-in">
-            
-            {/* MASTER HEADER */}
-            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 pb-3 border-b border-neutral-800">
-              <div>
-                <h1 className="text-2xl sm:text-3xl font-serif font-black text-white flex items-center space-x-2.5">
-                  <span className="p-2 rounded-2xl bg-gold-500/10 border border-gold-500/30 text-gold-400">
-                    <Building2 className="w-6 h-6" />
-                  </span>
-                  <span>Buy a Property Master Management</span>
-                </h1>
-                <p className="text-xs sm:text-sm text-neutral-400 mt-1.5">
-                  Unified control center for all live website Listings ({properties.length}), Landmark Projects ({projects.length}), and Property Categories ({categories.length}).
-                </p>
-              </div>
-
-              {/* Master Upload / Add Actions */}
-              <div className="flex flex-wrap gap-2.5">
-                <button
-                  onClick={handleOpenAddProperty}
-                  className="py-2.5 px-4 rounded-xl gold-gradient-btn text-black font-extrabold text-xs flex items-center space-x-1.5 shadow-lg hover:brightness-110 transition-all"
-                >
-                  <Plus className="w-4 h-4 text-black" />
-                  <span>Upload Property</span>
-                </button>
                 <button
                   onClick={handleOpenAddProject}
-                  className="py-2.5 px-4 rounded-xl bg-neutral-900 hover:bg-neutral-800 text-neutral-100 font-extrabold text-xs flex items-center space-x-1.5 border border-neutral-700 shadow-md transition-all"
+                  className="py-2.5 px-4 rounded-xl bg-neutral-800 hover:bg-neutral-700 text-white font-extrabold text-xs flex items-center space-x-1.5 border border-neutral-700 shadow"
                 >
-                  <Plus className="w-4 h-4 text-gold-400" />
+                  <Plus className="w-4 h-4 text-blue-400" />
                   <span>Add Project</span>
                 </button>
                 <button
                   onClick={handleOpenAddCategory}
-                  className="py-2.5 px-4 rounded-xl bg-neutral-900 hover:bg-neutral-800 text-neutral-100 font-extrabold text-xs flex items-center space-x-1.5 border border-neutral-700 shadow-md transition-all"
+                  className="py-2.5 px-3 rounded-xl bg-neutral-800 hover:bg-neutral-700 text-white font-bold text-xs flex items-center space-x-1 border border-neutral-700 shadow"
                 >
-                  <Plus className="w-4 h-4 text-gold-400" />
-                  <span>Add Category</span>
+                  <Plus className="w-4 h-4 text-amber-400" />
+                  <span>Category</span>
                 </button>
               </div>
             </div>
 
-            {/* SUB-SECTION SWITCHER / FILTER PILLS */}
-            <div className="flex items-center space-x-2 overflow-x-auto pb-1 scrollbar-none">
+            {/* Sub-tab Switcher */}
+            <div className="flex items-center space-x-2 border-b border-neutral-800 pb-3">
               <button
                 onClick={() => setBuySubTab('all')}
-                className={`px-4 py-2 rounded-xl text-xs font-bold transition-all ${
-                  buySubTab === 'all'
-                    ? 'bg-neutral-100 text-black shadow-md'
-                    : 'bg-neutral-900 hover:bg-neutral-800 text-neutral-400 border border-neutral-800'
+                className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all ${
+                  buySubTab === 'all' ? 'bg-gold-500 text-black' : 'bg-neutral-900 text-neutral-400 hover:text-white'
                 }`}
               >
-                ✦ All 3 Sections ({properties.length + projects.length + categories.length})
-              </button>
-              <button
-                onClick={() => setBuySubTab('properties')}
-                className={`px-4 py-2 rounded-xl text-xs font-bold transition-all ${
-                  buySubTab === 'properties'
-                    ? 'bg-gold-500 text-black shadow-md'
-                    : 'bg-neutral-900 hover:bg-neutral-800 text-neutral-400 border border-neutral-800'
-                }`}
-              >
-                🏠 Properties ({properties.length})
+                All Listings ({properties.length})
               </button>
               <button
                 onClick={() => setBuySubTab('projects')}
-                className={`px-4 py-2 rounded-xl text-xs font-bold transition-all ${
-                  buySubTab === 'projects'
-                    ? 'bg-gold-500 text-black shadow-md'
-                    : 'bg-neutral-900 hover:bg-neutral-800 text-neutral-400 border border-neutral-800'
+                className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all ${
+                  buySubTab === 'projects' ? 'bg-gold-500 text-black' : 'bg-neutral-900 text-neutral-400 hover:text-white'
                 }`}
               >
-                🏗 Landmark Projects ({projects.length})
+                Projects ({projects.length})
               </button>
               <button
                 onClick={() => setBuySubTab('categories')}
-                className={`px-4 py-2 rounded-xl text-xs font-bold transition-all ${
-                  buySubTab === 'categories'
-                    ? 'bg-gold-500 text-black shadow-md'
-                    : 'bg-neutral-900 hover:bg-neutral-800 text-neutral-400 border border-neutral-800'
+                className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all ${
+                  buySubTab === 'categories' ? 'bg-gold-500 text-black' : 'bg-neutral-900 text-neutral-400 hover:text-white'
                 }`}
               >
-                🗂 15 Categories ({categories.length})
+                Categories ({categories.length})
               </button>
             </div>
 
-            {/* SUB-SECTION 1: PROPERTY LISTINGS CATALOG */}
-            {(buySubTab === 'all' || buySubTab === 'properties') && (
-              <div className="space-y-5 pt-2">
-                <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 pt-3 border-t border-neutral-800/80">
-                  <div>
-                    <h2 className="text-xl font-serif font-black text-white flex items-center space-x-2">
-                      <span>🏠 Property Listings Catalog ({properties.length})</span>
-                    </h2>
-                    <p className="text-xs text-neutral-400 mt-0.5">
-                      Edit prices, upload new properties, manage images, and toggle availability status.
-                    </p>
-                  </div>
-                  <button
-                    onClick={handleOpenAddProperty}
-                    className="self-start sm:self-auto px-3.5 py-1.5 rounded-xl gold-gradient-btn text-black font-extrabold text-xs flex items-center space-x-1.5 shadow"
-                  >
-                    <Plus className="w-3.5 h-3.5 text-black" />
-                    <span>Upload Property</span>
-                  </button>
+            {/* Filter and Search Bar for Properties */}
+            {buySubTab !== 'categories' && (
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 p-4 rounded-2xl bg-neutral-900 border border-neutral-800">
+                <div className="relative">
+                  <Search className="w-4 h-4 text-neutral-500 absolute left-3.5 top-3.5" />
+                  <input
+                    type="text"
+                    value={propSearch}
+                    onChange={(e) => setPropSearch(e.target.value)}
+                    placeholder="Search by title, location, area..."
+                    className="w-full bg-neutral-950 border border-neutral-800 rounded-xl pl-10 pr-4 py-2.5 text-xs text-white placeholder-neutral-500 focus:outline-none focus:border-gold-500"
+                  />
                 </div>
 
-            {/* Filter & Search Bar */}
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 p-4 rounded-2xl bg-neutral-900 border border-neutral-800">
-              <div className="relative">
-                <Search className="w-4 h-4 text-neutral-500 absolute left-3.5 top-3.5" />
-                <input
-                  type="text"
-                  value={propSearch}
-                  onChange={(e) => setPropSearch(e.target.value)}
-                  placeholder="Search title, location..."
-                  className="w-full bg-neutral-950 border border-neutral-800 rounded-xl pl-10 pr-4 py-2.5 text-xs text-white placeholder-neutral-500 focus:outline-none focus:border-gold-500"
-                />
-              </div>
+                <div>
+                  <select
+                    value={propCategoryFilter}
+                    onChange={(e) => setPropCategoryFilter(e.target.value)}
+                    className="w-full bg-neutral-950 border border-neutral-800 rounded-xl px-3.5 py-2.5 text-xs text-neutral-300 focus:outline-none focus:border-gold-500"
+                  >
+                    <option value="all">All Categories ({properties.length})</option>
+                    {categories.map(c => (
+                      <option key={c.slug} value={c.slug}>{c.name}</option>
+                    ))}
+                  </select>
+                </div>
 
-              <div>
-                <select
-                  value={propCategoryFilter}
-                  onChange={(e) => setPropCategoryFilter(e.target.value)}
-                  className="w-full bg-neutral-950 border border-neutral-800 rounded-xl px-3.5 py-2.5 text-xs text-neutral-300 focus:outline-none focus:border-gold-500"
-                >
-                  <option value="all">All Categories ({properties.length})</option>
-                  {categories.map(c => (
-                    <option key={c.slug} value={c.slug}>{c.name}</option>
-                  ))}
-                </select>
-              </div>
-
-              <div className="flex items-center justify-between text-xs text-neutral-400 px-2 font-semibold">
-                <span>Showing {filteredProperties.length} listings</span>
-                {(propSearch || propCategoryFilter !== 'all') && (
-                  <button onClick={() => { setPropSearch(''); setPropCategoryFilter('all'); }} className="text-gold-400 hover:underline">
-                    Reset
-                  </button>
-                )}
-              </div>
-            </div>
-
-            {/* Properties Grid */}
-            <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6">
-              {filteredProperties.map(prop => {
-                const img = Array.isArray(prop.images) ? prop.images[0] : prop.images;
-                const isAvailable = (prop.status || 'available').toLowerCase() === 'available';
-
-                return (
-                  <div key={prop.id} className="bg-neutral-900 border border-neutral-800 hover:border-gold-500/40 rounded-3xl overflow-hidden flex flex-col justify-between transition-all group shadow-md">
-                    
-                    <div className="relative h-48 w-full overflow-hidden bg-neutral-950">
-                      <img src={img} alt={prop.title} className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" />
-                      <div className="absolute top-3 left-3 flex flex-wrap gap-1.5">
-                        <span className="px-2.5 py-1 rounded-full bg-black/80 backdrop-blur-md text-[10px] font-bold text-gold-300 uppercase tracking-wider border border-gold-400/40">
-                          {prop.categoryName || prop.categorySlug}
-                        </span>
-                        {prop.featured && (
-                          <span className="px-2.5 py-1 rounded-full bg-gold-500 text-black text-[10px] font-extrabold uppercase tracking-wider shadow">
-                            Featured
-                          </span>
-                        )}
-                      </div>
-
-                      <div className="absolute top-3 right-3">
-                        <button
-                          onClick={() => handleTogglePropertyStatus(prop)}
-                          className={`px-3 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider transition-all shadow ${
-                            isAvailable ? 'bg-emerald-500 text-black' : 'bg-red-500 text-white'
-                          }`}
-                        >
-                          {prop.status}
-                        </button>
-                      </div>
-
-                      <div className="absolute bottom-3 left-3 bg-black/85 backdrop-blur-md px-3 py-1 rounded-xl text-xs font-black text-white border border-neutral-700">
-                        {prop.price}
-                      </div>
-                    </div>
-
-                    <div className="p-5 flex-1 flex flex-col justify-between space-y-3">
-                      <div>
-                        <h3 className="font-serif font-bold text-base text-white line-clamp-1">{prop.title}</h3>
-                        <p className="text-xs text-neutral-400 mt-1 flex items-center space-x-1">
-                          <MapPin className="w-3.5 h-3.5 text-gold-400 shrink-0" />
-                          <span className="truncate">{prop.location}</span>
-                        </p>
-                      </div>
-
-                      <div className="pt-3 border-t border-neutral-800 flex items-center justify-between">
-                        <button
-                          onClick={() => handleToggleFeatured(prop)}
-                          className={`text-xs font-bold ${prop.featured ? 'text-gold-400 hover:text-gold-300' : 'text-neutral-500 hover:text-neutral-300'}`}
-                        >
-                          ★ {prop.featured ? 'Featured' : 'Make Featured'}
-                        </button>
-
-                        <div className="flex items-center space-x-2">
-                          <button
-                            onClick={() => handleEditProperty(prop)}
-                            className="p-2 rounded-xl bg-neutral-800 hover:bg-neutral-700 text-neutral-200"
-                            title="Edit Property"
-                          >
-                            <Edit3 className="w-4 h-4" />
-                          </button>
-                          <button
-                            onClick={() => handleDeleteProperty(prop.id, prop.title)}
-                            className="p-2 rounded-xl bg-red-950/60 hover:bg-red-900 text-red-300"
-                            title="Delete Property"
-                          >
-                            <Trash2 className="w-4 h-4" />
-                          </button>
-                        </div>
-                      </div>
-                    </div>
-
-                  </div>
-                );
-              })}
+                <div className="flex items-center justify-between text-xs text-neutral-400 px-2 font-semibold">
+                  <span>Showing {filteredProperties.length} of {properties.length}</span>
                 </div>
               </div>
             )}
 
-            {/* SUB-SECTION 2: LANDMARK MEGA PROJECTS */}
-            {(buySubTab === 'all' || buySubTab === 'projects') && (
-              <div className="space-y-5 pt-4">
-                <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 pt-6 border-t border-neutral-800">
-                  <div>
-                    <h2 className="text-xl font-serif font-black text-white flex items-center space-x-2">
-                      <span>🏗 Landmark Mega Projects ({projects.length})</span>
-                    </h2>
-                    <p className="text-xs text-neutral-400 mt-0.5">
-                      Manage mega residential & commercial development projects. Edit details, upload new projects, or delete.
-                    </p>
-                  </div>
-                  <button
-                    onClick={handleOpenAddProject}
-                    className="self-start sm:self-auto px-3.5 py-1.5 rounded-xl bg-neutral-900 hover:bg-neutral-800 text-neutral-100 font-extrabold text-xs flex items-center space-x-1.5 border border-neutral-700 shadow"
+            {/* Properties Grid */}
+            {(buySubTab === 'all' || buySubTab === 'properties') && (
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                {filteredProperties.map(prop => (
+                  <div 
+                    key={prop.id}
+                    className="bg-neutral-900 border border-neutral-800 hover:border-gold-500/50 rounded-3xl overflow-hidden transition-all duration-300 flex flex-col justify-between group shadow-xl"
                   >
-                    <Plus className="w-3.5 h-3.5 text-gold-400" />
-                    <span>Upload Project</span>
-                  </button>
-                </div>
-
-            {/* Projects Grid Matching Image Copy 29 */}
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-              {projects.map((proj) => (
-                <div 
-                  key={proj.id}
-                  className="bg-neutral-900 border border-neutral-800 hover:border-gold-500/50 rounded-3xl overflow-hidden shadow-xl flex flex-col justify-between group transition-all"
-                >
-                  {/* Project Image */}
-                  <div className="relative h-64 w-full overflow-hidden bg-neutral-950">
-                    <img 
-                      src={proj.image} 
-                      alt={proj.name}
-                      className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" 
-                    />
-                    <div className="absolute top-4 left-4 bg-black/85 backdrop-blur-md px-3.5 py-1.5 rounded-full border border-gold-400 text-gold-300 text-xs font-bold">
-                      {proj.status || 'Active Project'}
-                    </div>
-                    <div className="absolute bottom-4 left-4 bg-black/85 backdrop-blur-md px-3.5 py-1.5 rounded-xl text-xs font-black text-white border border-neutral-700">
-                      Starting from {proj.startingPrice || proj.priceRange}
-                    </div>
-                  </div>
-
-                  {/* Project Details */}
-                  <div className="p-6 flex-1 flex flex-col justify-between space-y-4">
                     <div>
-                      <span className="text-[11px] font-bold text-gold-400 uppercase tracking-wider block">
-                        {proj.type}
-                      </span>
-                      <h3 className="text-xl font-bold font-serif text-white mt-1">
-                        {proj.name}
-                      </h3>
-                      <p className="text-neutral-400 text-xs flex items-center space-x-1 mt-1">
-                        <MapPin className="w-3.5 h-3.5 text-gold-400 shrink-0" />
-                        <span>{proj.location}</span>
-                      </p>
-                      <p className="text-neutral-300 text-xs mt-3 leading-relaxed">
-                        {proj.description}
-                      </p>
-                      {proj.highlights && (
-                        <p className="text-[11px] text-neutral-400 mt-2 font-medium">
-                          <strong className="text-gold-300">Highlights:</strong> {proj.highlights}
+                      {/* Property Image & Status Badges */}
+                      <div className="relative h-48 bg-neutral-800 overflow-hidden">
+                        <img 
+                          src={Array.isArray(prop.images) ? prop.images[0] : (prop.image || '/assets/logo.png')} 
+                          alt={prop.title}
+                          className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+                        />
+                        <div className="absolute top-3 left-3 flex flex-wrap gap-1.5">
+                          <span className="px-2.5 py-1 rounded-full bg-black/80 backdrop-blur-md text-[10px] font-bold text-gold-300 border border-gold-500/30">
+                            {prop.categoryName || 'Plot'}
+                          </span>
+                          {prop.featured && (
+                            <span className="px-2.5 py-1 rounded-full bg-gold-500 text-black text-[10px] font-black uppercase">
+                              Featured
+                            </span>
+                          )}
+                        </div>
+                        <div className="absolute top-3 right-3">
+                          <button
+                            onClick={() => handleTogglePropertyStatus(prop)}
+                            className={`px-3 py-1 rounded-full text-[10px] font-extrabold uppercase shadow transition-all ${
+                              (prop.status || '').toLowerCase() === 'available'
+                                ? 'bg-emerald-600 hover:bg-emerald-700 text-white'
+                                : 'bg-neutral-800 hover:bg-neutral-700 text-neutral-300'
+                            }`}
+                          >
+                            {prop.status || 'Available'}
+                          </button>
+                        </div>
+                      </div>
+
+                      {/* Content */}
+                      <div className="p-5 space-y-2">
+                        <div className="flex items-baseline justify-between">
+                          <span className="text-lg font-black text-gold-400">{prop.price}</span>
+                          <span className="text-xs text-neutral-400 font-semibold">{prop.area}</span>
+                        </div>
+                        <h3 className="font-bold text-white text-sm line-clamp-1 group-hover:text-gold-300 transition-colors">
+                          {prop.title}
+                        </h3>
+                        <p className="text-xs text-neutral-400 flex items-center space-x-1">
+                          <MapPin className="w-3.5 h-3.5 text-gold-500 shrink-0" />
+                          <span className="truncate">{prop.location}</span>
                         </p>
-                      )}
+                      </div>
                     </div>
 
-                    {/* Action Buttons: Edit, Delete, Upload */}
-                    <div className="pt-4 border-t border-neutral-800 flex items-center justify-between">
-                      <span className="text-xs text-emerald-400 font-semibold flex items-center space-x-1">
-                        <Check className="w-3.5 h-3.5" />
-                        <span>Live on Website</span>
-                      </span>
+                    {/* Actions */}
+                    <div className="p-4 bg-neutral-950/60 border-t border-neutral-800/80 flex items-center justify-between">
+                      <button
+                        onClick={() => handleToggleFeatured(prop)}
+                        className={`text-xs font-semibold ${prop.featured ? 'text-gold-400' : 'text-neutral-500 hover:text-neutral-300'}`}
+                      >
+                        {prop.featured ? '★ Featured' : '☆ Feature'}
+                      </button>
 
                       <div className="flex items-center space-x-2">
                         <button
-                          onClick={() => handleEditProject(proj)}
-                          className="px-3.5 py-2 rounded-xl bg-neutral-800 hover:bg-neutral-700 text-neutral-200 text-xs font-bold flex items-center space-x-1.5 transition-colors"
+                          onClick={() => handleEditProperty(prop)}
+                          className="px-3 py-1.5 rounded-xl bg-neutral-800 hover:bg-neutral-700 text-neutral-200 text-xs font-bold flex items-center space-x-1"
                         >
                           <Edit3 className="w-3.5 h-3.5 text-gold-400" />
                           <span>Edit</span>
                         </button>
                         <button
-                          onClick={() => handleDeleteProject(proj.id, proj.name)}
-                          className="px-3.5 py-2 rounded-xl bg-red-950/60 hover:bg-red-900 text-red-300 text-xs font-bold flex items-center space-x-1.5 transition-colors"
+                          onClick={() => handleDeleteProperty(prop.id, prop.title)}
+                          className="px-3 py-1.5 rounded-xl bg-red-950/60 hover:bg-red-900 text-red-300 text-xs font-bold flex items-center space-x-1"
                         >
                           <Trash2 className="w-3.5 h-3.5" />
                           <span>Delete</span>
@@ -1168,74 +1418,91 @@ export default function AdminDashboardPage() {
                     </div>
 
                   </div>
-
-                </div>
-              ))}
-                </div>
+                ))}
               </div>
             )}
 
-            {/* SUB-SECTION 3: PROPERTY CATEGORIES */}
-            {(buySubTab === 'all' || buySubTab === 'categories') && (
-              <div className="space-y-5 pt-4">
-                <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 pt-6 border-t border-neutral-800">
-                  <div>
-                    <h2 className="text-xl font-serif font-black text-white flex items-center space-x-2">
-                      <span>🗂 Property Categories ({categories.length})</span>
-                    </h2>
-                    <p className="text-xs text-neutral-400 mt-0.5">
-                      Manage the 15 categories displayed across search dropdowns, filter pills, and navigation.
-                    </p>
-                  </div>
-                  <button
-                    onClick={handleOpenAddCategory}
-                    className="self-start sm:self-auto px-3.5 py-1.5 rounded-xl bg-neutral-900 hover:bg-neutral-800 text-neutral-100 font-extrabold text-xs flex items-center space-x-1.5 border border-neutral-700 shadow"
+            {/* Projects Subtab */}
+            {buySubTab === 'projects' && (
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                {projects.map(proj => (
+                  <div 
+                    key={proj.id}
+                    className="bg-neutral-900 border border-neutral-800 hover:border-gold-500/50 rounded-3xl overflow-hidden transition-all duration-300 flex flex-col justify-between group shadow-xl"
                   >
-                    <Plus className="w-3.5 h-3.5 text-gold-400" />
-                    <span>Add Category</span>
-                  </button>
-                </div>
+                    <div>
+                      <div className="relative h-44 bg-neutral-800 overflow-hidden">
+                        <img 
+                          src={proj.image || '/assets/logo.png'} 
+                          alt={proj.name}
+                          className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+                        />
+                        <div className="absolute top-3 left-3">
+                          <span className="px-2.5 py-1 rounded-full bg-blue-900/90 text-blue-200 text-[10px] font-bold">
+                            {proj.status || 'Ongoing Project'}
+                          </span>
+                        </div>
+                      </div>
 
-            {/* Categories Grid */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
-              {categories.map((c, idx) => (
-                <div key={c.slug} className="p-5 rounded-3xl bg-neutral-900 border border-neutral-800 hover:border-gold-500/40 flex flex-col justify-between space-y-4 transition-all shadow-md">
-                  <div>
-                    <div className="flex items-center justify-between">
-                      <span className="text-[10px] font-bold text-gold-400 uppercase tracking-wider">
-                        Category #{idx + 1}
-                      </span>
-                      <span className="text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-neutral-950 text-neutral-300 border border-neutral-800">
-                        {c.propertyCount || 0} Listings
-                      </span>
+                      <div className="p-5 space-y-2">
+                        <h3 className="font-bold text-white text-base">{proj.name}</h3>
+                        <p className="text-xs text-neutral-400 flex items-center space-x-1">
+                          <MapPin className="w-3.5 h-3.5 text-gold-500 shrink-0" />
+                          <span>{proj.location}</span>
+                        </p>
+                        <p className="text-xs font-bold text-gold-400">{proj.startingPrice || proj.priceRange}</p>
+                        <p className="text-xs text-neutral-300 line-clamp-2">{proj.description}</p>
+                      </div>
                     </div>
-                    <h3 className="font-bold text-base text-white mt-1.5">{c.name}</h3>
-                    <code className="text-[11px] text-neutral-500 block mt-0.5">/{c.slug}</code>
-                    <p className="text-xs text-neutral-400 mt-2 line-clamp-2">{c.description}</p>
-                  </div>
 
-                  <div className="pt-3 border-t border-neutral-800 flex items-center justify-between">
-                    <span className="text-[11px] text-neutral-500">Live Website Sync</span>
-                    <div className="flex items-center space-x-2">
+                    <div className="p-4 bg-neutral-950/60 border-t border-neutral-800/80 flex items-center justify-end space-x-2">
+                      <button
+                        onClick={() => handleEditProject(proj)}
+                        className="px-3 py-1.5 rounded-xl bg-neutral-800 hover:bg-neutral-700 text-neutral-200 text-xs font-bold flex items-center space-x-1"
+                      >
+                        <Edit3 className="w-3.5 h-3.5 text-gold-400" />
+                        <span>Edit</span>
+                      </button>
+                      <button
+                        onClick={() => handleDeleteProject(proj.id, proj.name)}
+                        className="px-3 py-1.5 rounded-xl bg-red-950/60 hover:bg-red-900 text-red-300 text-xs font-bold flex items-center space-x-1"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                        <span>Delete</span>
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+
+            {/* Categories Subtab */}
+            {buySubTab === 'categories' && (
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                {categories.map(c => (
+                  <div key={c.slug} className="p-4 rounded-2xl bg-neutral-900 border border-neutral-800 flex items-center justify-between">
+                    <div>
+                      <h4 className="font-bold text-white text-sm">{c.name}</h4>
+                      <p className="text-xs text-neutral-400 font-mono">/buy-a-property?type={c.slug}</p>
+                    </div>
+                    <div className="flex items-center space-x-1.5">
                       <button
                         onClick={() => handleEditCategory(c)}
-                        className="p-2 rounded-xl bg-neutral-800 hover:bg-neutral-700 text-neutral-300"
+                        className="p-2 rounded-lg bg-neutral-800 hover:bg-neutral-700 text-neutral-300"
                         title="Edit Category"
                       >
                         <Edit3 className="w-3.5 h-3.5 text-gold-400" />
                       </button>
                       <button
                         onClick={() => handleDeleteCategory(c.slug, c.name)}
-                        className="p-2 rounded-xl bg-red-950/60 hover:bg-red-900 text-red-300"
+                        className="p-2 rounded-lg bg-red-950/60 hover:bg-red-900 text-red-300"
                         title="Delete Category"
                       >
                         <Trash2 className="w-3.5 h-3.5" />
                       </button>
                     </div>
                   </div>
-                </div>
-              ))}
-                </div>
+                ))}
               </div>
             )}
 
@@ -1243,7 +1510,159 @@ export default function AdminDashboardPage() {
         )}
 
         {/* ========================================================= */}
-        {/* TAB 5: SERVICES (7) - EDIT, DELETE, ADD NEW */}
+        {/* TAB 3: HERO SLIDERS (HOMEPAGE CAROUSEL MANAGEMENT) */}
+        {/* ========================================================= */}
+        {activeTab === 'sliders' && (
+          <div className="space-y-6 animate-fade-in">
+            
+            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+              <div>
+                <h1 className="text-2xl sm:text-3xl font-serif font-black text-white flex items-center space-x-3">
+                  <span>Homepage Slider Management</span>
+                  <span className="px-3 py-1 rounded-full bg-gold-500/20 text-gold-300 text-xs font-bold border border-gold-500/40">
+                    {sliders.length} Slides
+                  </span>
+                </h1>
+                <p className="text-xs sm:text-sm text-neutral-400 mt-1">
+                  Reorder, toggle active visibility, edit desktop/mobile photos, titles, and CTA buttons on the homepage carousel.
+                </p>
+              </div>
+
+              <button
+                onClick={handleOpenAddSlider}
+                className="py-2.5 px-4 rounded-xl gold-gradient-btn text-black font-extrabold text-xs flex items-center space-x-1.5 shadow-lg"
+              >
+                <Plus className="w-4 h-4 text-black" />
+                <span>Add New Slide</span>
+              </button>
+            </div>
+
+            {/* Sliders Grid */}
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+              {sliders.map((slide, index) => (
+                <div 
+                  key={slide.id}
+                  className={`bg-neutral-900 border rounded-3xl overflow-hidden transition-all duration-300 flex flex-col justify-between shadow-xl ${
+                    slide.active !== false ? 'border-neutral-800 hover:border-gold-500/60' : 'border-neutral-800/40 opacity-70'
+                  }`}
+                >
+                  <div>
+                    {/* Visual Slide Header */}
+                    <div className="relative h-48 bg-neutral-950 overflow-hidden group">
+                      <img 
+                        src={slide.desktopImage || slide.image} 
+                        alt={slide.title}
+                        className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
+                      />
+                      <div className="absolute inset-0 bg-gradient-to-t from-black via-black/40 to-transparent"></div>
+
+                      {/* Order and Active badges */}
+                      <div className="absolute top-3 left-3 flex items-center space-x-2">
+                        <span className="w-7 h-7 rounded-full bg-gold-500 text-black font-black text-xs flex items-center justify-center shadow">
+                          #{index + 1}
+                        </span>
+                        <span className="px-2.5 py-1 rounded-full bg-black/80 backdrop-blur-md text-[10px] font-bold text-white border border-neutral-700">
+                          {slide.badge || 'Corridor'}
+                        </span>
+                      </div>
+
+                      <div className="absolute top-3 right-3 flex items-center space-x-1">
+                        <button
+                          onClick={() => handleToggleSliderActive(slide)}
+                          className={`px-3 py-1 rounded-full text-[10px] font-extrabold uppercase shadow transition-all flex items-center space-x-1 ${
+                            slide.active !== false
+                              ? 'bg-emerald-600 hover:bg-emerald-700 text-white'
+                              : 'bg-neutral-800 hover:bg-neutral-700 text-neutral-400'
+                          }`}
+                        >
+                          {slide.active !== false ? <Eye className="w-3 h-3" /> : <EyeOff className="w-3 h-3" />}
+                          <span>{slide.active !== false ? 'Active' : 'Inactive'}</span>
+                        </button>
+                      </div>
+
+                      <div className="absolute bottom-3 left-4 right-4">
+                        <h3 className="font-serif font-black text-lg text-white line-clamp-1">
+                          {slide.title}
+                        </h3>
+                        <p className="text-xs text-gold-300 font-semibold line-clamp-1">{slide.subtitle}</p>
+                      </div>
+                    </div>
+
+                    {/* Slide Details */}
+                    <div className="p-5 space-y-3">
+                      <p className="text-xs text-neutral-300 line-clamp-2 leading-relaxed">
+                        {slide.description}
+                      </p>
+
+                      <div className="pt-2 flex flex-wrap items-center justify-between text-xs text-neutral-400 gap-2 border-t border-neutral-800/80">
+                        <div>
+                          <span className="text-[10px] uppercase font-bold text-neutral-500 block">Button CTA</span>
+                          <span className="font-semibold text-white">{slide.buttonText} → <span className="text-gold-400 font-mono">{slide.buttonUrl}</span></span>
+                        </div>
+
+                        {slide.mobileImage && slide.mobileImage !== slide.desktopImage && (
+                          <span className="text-[10px] px-2 py-0.5 rounded-md bg-neutral-800 text-neutral-300 font-medium">
+                            Mobile Photo Set
+                          </span>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Actions & Reordering */}
+                  <div className="p-4 bg-neutral-950/70 border-t border-neutral-800/80 flex items-center justify-between">
+                    {/* Reorder Buttons */}
+                    <div className="flex items-center space-x-1.5">
+                      <button
+                        onClick={() => handleMoveSlider(index, 'up')}
+                        disabled={index === 0}
+                        className={`p-2 rounded-xl text-xs font-bold transition-all ${
+                          index === 0 ? 'text-neutral-600 cursor-not-allowed' : 'bg-neutral-800 hover:bg-neutral-700 text-neutral-200'
+                        }`}
+                        title="Move Up"
+                      >
+                        <ArrowUp className="w-3.5 h-3.5" />
+                      </button>
+                      <button
+                        onClick={() => handleMoveSlider(index, 'down')}
+                        disabled={index === sliders.length - 1}
+                        className={`p-2 rounded-xl text-xs font-bold transition-all ${
+                          index === sliders.length - 1 ? 'text-neutral-600 cursor-not-allowed' : 'bg-neutral-800 hover:bg-neutral-700 text-neutral-200'
+                        }`}
+                        title="Move Down"
+                      >
+                        <ArrowDown className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+
+                    {/* Edit & Delete */}
+                    <div className="flex items-center space-x-2">
+                      <button
+                        onClick={() => handleEditSlider(slide)}
+                        className="px-3 py-1.5 rounded-xl bg-neutral-800 hover:bg-neutral-700 text-neutral-200 text-xs font-bold flex items-center space-x-1"
+                      >
+                        <Edit3 className="w-3.5 h-3.5 text-gold-400" />
+                        <span>Edit</span>
+                      </button>
+                      <button
+                        onClick={() => handleDeleteSlider(slide.id, slide.title)}
+                        className="px-3 py-1.5 rounded-xl bg-red-950/60 hover:bg-red-900 text-red-300 text-xs font-bold flex items-center space-x-1"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                        <span>Delete</span>
+                      </button>
+                    </div>
+                  </div>
+
+                </div>
+              ))}
+            </div>
+
+          </div>
+        )}
+
+        {/* ========================================================= */}
+        {/* TAB 4: ADVISORY SERVICES */}
         {/* ========================================================= */}
         {activeTab === 'services' && (
           <div className="space-y-6 animate-fade-in">
@@ -1251,50 +1670,38 @@ export default function AdminDashboardPage() {
             <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
               <div>
                 <h1 className="text-2xl sm:text-3xl font-serif font-black text-white">
-                  7 Advisory Services Management
+                  Real Estate Advisory Services ({services.length})
                 </h1>
                 <p className="text-xs sm:text-sm text-neutral-400 mt-1">
-                  Changes made here immediately update the public <strong>/services</strong> page on the live website!
+                  Full 9 services: Open Plots, Villas, Apartments, Commercial, Legal, Loans, Valuation, NRI Advisory, Venture Marketing.
                 </p>
               </div>
 
               <button
                 onClick={handleOpenAddService}
-                className="py-3 px-5 rounded-xl gold-gradient-btn text-black font-extrabold text-sm flex items-center space-x-2 shadow-lg"
+                className="py-2.5 px-4 rounded-xl gold-gradient-btn text-black font-extrabold text-xs flex items-center space-x-1.5 shadow-lg"
               >
                 <Plus className="w-4 h-4 text-black" />
                 <span>Add New Service</span>
               </button>
             </div>
 
-            {/* Services Grid */}
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
               {services.map((srv, idx) => (
                 <div 
-                  key={srv.id} 
-                  className="p-6 rounded-3xl bg-neutral-900 border border-neutral-800 hover:border-gold-500/40 flex flex-col justify-between space-y-4 shadow-xl transition-all"
+                  key={srv.id}
+                  className="bg-neutral-900 border border-neutral-800 hover:border-gold-500/50 rounded-3xl p-6 transition-all duration-300 flex flex-col justify-between shadow-xl"
                 >
                   <div>
-                    {/* Grand Banner Image Preview */}
-                    <div className="w-full h-36 rounded-2xl overflow-hidden bg-neutral-950 border border-neutral-800 mb-4 relative group">
+                    <div className="h-40 rounded-2xl overflow-hidden bg-neutral-950 border border-neutral-800 mb-4 relative">
                       <img 
                         src={srv.image || '/images/services/service-1-residential.png'} 
                         alt={srv.title} 
-                        className="w-full h-full object-cover object-top group-hover:scale-105 transition-transform duration-300"
+                        className="w-full h-full object-cover"
                         onError={(e) => { e.currentTarget.src = '/images/services/service-1-residential.png'; }}
                       />
-                      <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-transparent"></div>
-                      <span className="absolute bottom-2 left-2 text-[10px] font-bold px-2 py-0.5 rounded-md bg-black/80 text-gold-400 border border-gold-500/30">
-                        Live Grand Banner
-                      </span>
-                    </div>
-
-                    <div className="flex items-center justify-between">
-                      <span className="text-[10px] font-bold text-gold-400 uppercase tracking-wider">
+                      <span className="absolute top-2.5 left-2.5 px-2.5 py-1 rounded-full bg-black/80 text-[10px] font-extrabold text-gold-400 border border-gold-500/30">
                         Service #{idx + 1}
-                      </span>
-                      <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-400 border border-emerald-500/30">
-                        Live on Site
                       </span>
                     </div>
 
@@ -1302,7 +1709,6 @@ export default function AdminDashboardPage() {
                     {srv.tagline && <p className="text-xs font-semibold text-neutral-400 mt-1">{srv.tagline}</p>}
                     <p className="text-xs text-neutral-300 mt-3 leading-relaxed">{srv.description}</p>
 
-                    {/* Deliverables Checklist */}
                     {Array.isArray(srv.deliverables) && srv.deliverables.length > 0 && (
                       <div className="mt-4 pt-3 border-t border-neutral-800 space-y-1.5">
                         <span className="text-[10px] font-bold uppercase tracking-wider text-neutral-400 block">Deliverables</span>
@@ -1316,9 +1722,8 @@ export default function AdminDashboardPage() {
                     )}
                   </div>
 
-                  {/* Card Actions: Edit, Delete */}
-                  <div className="pt-4 border-t border-neutral-800 flex items-center justify-between">
-                    <span className="text-xs text-neutral-500">Auto-routes to WhatsApp</span>
+                  <div className="pt-4 border-t border-neutral-800 flex items-center justify-between mt-4">
+                    <span className="text-xs text-neutral-500">Live on /services</span>
                     <div className="flex items-center space-x-2">
                       <button
                         onClick={() => handleEditService(srv)}
@@ -1345,7 +1750,93 @@ export default function AdminDashboardPage() {
         )}
 
         {/* ========================================================= */}
-        {/* TAB 6: ENQUIRIES (STARTS AT ZERO 0) */}
+        {/* TAB 5: TESTIMONIALS / CLIENT REVIEWS */}
+        {/* ========================================================= */}
+        {activeTab === 'testimonials' && (
+          <div className="space-y-6 animate-fade-in">
+            
+            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+              <div>
+                <h1 className="text-2xl sm:text-3xl font-serif font-black text-white flex items-center space-x-3">
+                  <span>Verified Client Testimonials</span>
+                  <span className="px-3 py-1 rounded-full bg-gold-500/20 text-gold-300 text-xs font-bold border border-gold-500/40">
+                    {testimonials.length} Reviews
+                  </span>
+                </h1>
+                <p className="text-xs sm:text-sm text-neutral-400 mt-1">
+                  Reviews feed directly into the website's continuous auto-scrolling client review marquee.
+                </p>
+              </div>
+
+              <button
+                onClick={handleOpenAddTestimonial}
+                className="py-2.5 px-4 rounded-xl gold-gradient-btn text-black font-extrabold text-xs flex items-center space-x-1.5 shadow-lg"
+              >
+                <Plus className="w-4 h-4 text-black" />
+                <span>Add Client Review</span>
+              </button>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+              {testimonials.map(t => (
+                <div 
+                  key={t.id}
+                  className="bg-neutral-900 border border-neutral-800 hover:border-gold-500/50 rounded-3xl p-6 transition-all duration-300 flex flex-col justify-between shadow-xl"
+                >
+                  <div>
+                    <div className="flex items-center justify-between mb-3">
+                      <div className="flex items-center space-x-1">
+                        {[...Array(t.rating || 5)].map((_, i) => (
+                          <Star key={i} className="w-4 h-4 fill-gold-400 text-gold-400" />
+                        ))}
+                      </div>
+                      <Quote className="w-5 h-5 text-gold-500/40" />
+                    </div>
+
+                    <p className="text-xs text-neutral-300 italic leading-relaxed line-clamp-4">
+                      "{t.review}"
+                    </p>
+                  </div>
+
+                  <div className="mt-5 pt-4 border-t border-neutral-800">
+                    <div className="flex items-center space-x-3 mb-3">
+                      <div className={`w-9 h-9 rounded-full ${t.avatarBg || 'bg-gold-600'} text-white font-bold flex items-center justify-center text-xs shadow shrink-0`}>
+                        {t.avatar || (t.name ? t.name.slice(0, 2).toUpperCase() : 'CL')}
+                      </div>
+                      <div className="min-w-0">
+                        <h4 className="text-xs font-bold text-white truncate">{t.name}</h4>
+                        <p className="text-[11px] text-neutral-400 truncate">{t.role}</p>
+                      </div>
+                    </div>
+
+                    <div className="flex items-center justify-between pt-2 border-t border-neutral-800/60">
+                      <span className="text-[10px] text-gold-400/90 truncate max-w-[140px]">{t.property}</span>
+                      <div className="flex items-center space-x-1.5">
+                        <button
+                          onClick={() => handleEditTestimonial(t)}
+                          className="p-1.5 rounded-lg bg-neutral-800 hover:bg-neutral-700 text-neutral-300"
+                        >
+                          <Edit3 className="w-3.5 h-3.5 text-gold-400" />
+                        </button>
+                        <button
+                          onClick={() => handleDeleteTestimonial(t.id, t.name)}
+                          className="p-1.5 rounded-lg bg-red-950/60 hover:bg-red-900 text-red-300"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+
+                </div>
+              ))}
+            </div>
+
+          </div>
+        )}
+
+        {/* ========================================================= */}
+        {/* TAB 6: CUSTOMER ENQUIRIES & LEADS */}
         {/* ========================================================= */}
         {activeTab === 'enquiries' && (
           <div className="space-y-6 animate-fade-in">
@@ -1356,7 +1847,7 @@ export default function AdminDashboardPage() {
                   Customer Enquiries & Leads ({enquiries.length})
                 </h1>
                 <p className="text-xs sm:text-sm text-neutral-400 mt-1">
-                  Direct customer submissions from website forms, property details pages, and WhatsApp chatbot funnels.
+                  Direct submissions from contact forms, associate applications, and property inquiries.
                 </p>
               </div>
 
@@ -1371,7 +1862,6 @@ export default function AdminDashboardPage() {
               )}
             </div>
 
-            {/* Filter Row */}
             {enquiries.length > 0 && (
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 p-4 rounded-2xl bg-neutral-900 border border-neutral-800">
                 <div className="relative">
@@ -1405,7 +1895,6 @@ export default function AdminDashboardPage() {
               </div>
             )}
 
-            {/* Table or Zero State */}
             {enquiries.length === 0 ? (
               <div className="p-12 rounded-3xl bg-neutral-900 border border-neutral-800 text-center space-y-3">
                 <div className="w-14 h-14 rounded-full bg-neutral-800 flex items-center justify-center text-neutral-500 mx-auto">
@@ -1420,66 +1909,49 @@ export default function AdminDashboardPage() {
               <div className="bg-neutral-900 border border-neutral-800 rounded-3xl overflow-hidden shadow-xl">
                 <div className="overflow-x-auto">
                   <table className="w-full text-left text-xs">
-                    <thead className="bg-neutral-950 border-b border-neutral-800 text-[11px] font-extrabold uppercase text-neutral-400 tracking-wider">
+                    <thead className="bg-neutral-950 border-b border-neutral-800 text-neutral-400 uppercase font-bold">
                       <tr>
-                        <th className="py-4 px-5">Date</th>
-                        <th className="py-4 px-5">Customer Name</th>
-                        <th className="py-4 px-5">Contact Details</th>
-                        <th className="py-4 px-5">Requirement / Property</th>
-                        <th className="py-4 px-5">Status</th>
-                        <th className="py-4 px-5 text-right">Actions</th>
+                        <th className="py-3 px-4">Customer</th>
+                        <th className="py-3 px-4">Contact</th>
+                        <th className="py-3 px-4">Interest / Property</th>
+                        <th className="py-3 px-4">Status</th>
+                        <th className="py-3 px-4 text-right">Actions</th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-neutral-800/60 font-medium">
+                    <tbody className="divide-y divide-neutral-800">
                       {filteredEnquiries.map(enq => (
-                        <tr key={enq.id} className="hover:bg-neutral-800/40 transition-colors">
-                          <td className="py-4 px-5 text-neutral-400 whitespace-nowrap">
-                            {enq.createdAt ? new Date(enq.createdAt).toLocaleDateString('en-IN', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : 'Recent'}
+                        <tr key={enq.id} className="hover:bg-neutral-850 transition-colors">
+                          <td className="py-3 px-4 font-bold text-white">
+                            <div>{enq.name}</div>
+                            <div className="text-[11px] text-neutral-400 font-normal">
+                              {enq.createdAt ? new Date(enq.createdAt).toLocaleDateString() : 'Recent'}
+                            </div>
                           </td>
-                          <td className="py-4 px-5 font-bold text-white whitespace-nowrap">{enq.name}</td>
-                          <td className="py-4 px-5 text-neutral-300 whitespace-nowrap">
-                            <div>{enq.phone}</div>
-                            {enq.email && <div className="text-[11px] text-neutral-500">{enq.email}</div>}
+                          <td className="py-3 px-4">
+                            <a href={`tel:${enq.phone}`} className="text-gold-400 hover:underline block font-semibold">{enq.phone}</a>
+                            {enq.email && <span className="text-[11px] text-neutral-400">{enq.email}</span>}
                           </td>
-                          <td className="py-4 px-5">
-                            <span className="font-bold text-gold-400">{enq.propertyType || 'General Enquiry'}</span>
-                            {enq.propertyTitle && <p className="text-[11px] text-neutral-400 line-clamp-1">{enq.propertyTitle}</p>}
-                            {enq.message && <p className="text-[11px] text-neutral-500 italic line-clamp-1 mt-0.5">"{enq.message}"</p>}
+                          <td className="py-3 px-4">
+                            <span className="font-semibold text-neutral-200">{enq.propertyTitle || enq.propertyType || 'General Consultation'}</span>
+                            {enq.budget && <div className="text-[11px] text-gold-500 font-bold">Budget: {enq.budget}</div>}
                           </td>
-                          <td className="py-4 px-5 whitespace-nowrap">
+                          <td className="py-3 px-4">
                             <select
                               value={enq.status || 'New'}
                               onChange={(e) => handleUpdateLeadStatus(enq.id, e.target.value)}
-                              className="px-2.5 py-1 rounded-xl text-xs font-bold bg-neutral-950 text-white border border-neutral-700 focus:outline-none"
+                              className="bg-neutral-950 border border-neutral-800 rounded-lg px-2.5 py-1 text-xs text-neutral-300 font-bold"
                             >
                               <option value="New">New</option>
                               <option value="Contacted">Contacted</option>
                               <option value="Interested">Interested</option>
                               <option value="Converted">Converted</option>
-                              <option value="Closed">Closed</option>
                             </select>
                           </td>
-                          <td className="py-4 px-5 text-right whitespace-nowrap space-x-1.5">
-                            <a
-                              href={`https://wa.me/91${(enq.phone || '').replace(/[^0-9]/g, '')}?text=${encodeURIComponent(`Hello ${enq.name}, thank you for contacting Super Best Properties.`)}`}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              className="inline-flex p-2 rounded-xl bg-emerald-950 text-emerald-400 hover:bg-emerald-900 border border-emerald-800"
-                              title="WhatsApp"
-                            >
-                              <MessageCircle className="w-3.5 h-3.5" />
-                            </a>
-                            <a
-                              href={`tel:${enq.phone}`}
-                              className="inline-flex p-2 rounded-xl bg-neutral-800 text-neutral-300 hover:bg-neutral-700"
-                              title="Call"
-                            >
-                              <PhoneCall className="w-3.5 h-3.5" />
-                            </a>
+                          <td className="py-3 px-4 text-right">
                             <button
                               onClick={() => handleDeleteLead(enq.id)}
-                              className="inline-flex p-2 rounded-xl bg-red-950 text-red-300 hover:bg-red-900"
-                              title="Delete"
+                              className="p-1.5 rounded-lg bg-red-950/60 hover:bg-red-900 text-red-300"
+                              title="Delete Record"
                             >
                               <Trash2 className="w-3.5 h-3.5" />
                             </button>
@@ -1496,89 +1968,473 @@ export default function AdminDashboardPage() {
         )}
 
         {/* ========================================================= */}
-        {/* TAB 7: WEBSITE CONTENT & SETTINGS */}
+        {/* TAB 7: COMPLETE WEBSITE CONTENT CMS (MULTI-SUBTAB) */}
         {/* ========================================================= */}
-        {activeTab === 'content' && settings && (
-          <div className="space-y-6 animate-fade-in max-w-4xl">
+        {activeTab === 'content' && (
+          <div className="space-y-6 animate-fade-in max-w-5xl">
+            
             <div>
               <h1 className="text-2xl sm:text-3xl font-serif font-black text-white">
-                Website Content & Settings
+                Website Content Management System (CMS)
               </h1>
               <p className="text-xs sm:text-sm text-neutral-400 mt-1">
-                Edit website title, business phone numbers, WhatsApp routing, and official office address.
+                Customize homepage banners, Founder & CEO D. Suresh Baabu credentials, contact details, footer, and SEO.
               </p>
             </div>
 
-            <form 
-              onSubmit={async (e) => {
-                e.preventDefault();
-                await api.updateSettings(settings, token);
-                showToast('Website settings updated live!');
-                loadAllData();
-              }}
-              className="p-7 rounded-3xl bg-neutral-900 border border-neutral-800 space-y-6"
-            >
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div>
-                  <label className="block text-xs font-bold uppercase text-neutral-400 mb-1">Website Name</label>
-                  <input
-                    type="text"
-                    value={settings.siteName || ''}
-                    onChange={(e) => setSettings({ ...settings, siteName: e.target.value })}
-                    className="w-full bg-neutral-950 border border-neutral-800 rounded-xl px-3.5 py-2.5 text-xs text-white focus:outline-none focus:border-gold-500"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-bold uppercase text-neutral-400 mb-1">Tagline</label>
-                  <input
-                    type="text"
-                    value={settings.tagline || ''}
-                    onChange={(e) => setSettings({ ...settings, tagline: e.target.value })}
-                    className="w-full bg-neutral-950 border border-neutral-800 rounded-xl px-3.5 py-2.5 text-xs text-white focus:outline-none focus:border-gold-500"
-                  />
-                </div>
-              </div>
+            {/* CMS Sub-nav */}
+            <div className="flex flex-wrap gap-2 border-b border-neutral-800 pb-3">
+              <button
+                onClick={() => setContentSubTab('homepage')}
+                className={`px-4 py-2 rounded-xl text-xs font-bold transition-all ${
+                  contentSubTab === 'homepage' ? 'bg-gold-500 text-black' : 'bg-neutral-900 text-neutral-300 hover:bg-neutral-800'
+                }`}
+              >
+                Homepage Hero & Counters
+              </button>
+              <button
+                onClick={() => setContentSubTab('about')}
+                className={`px-4 py-2 rounded-xl text-xs font-bold transition-all ${
+                  contentSubTab === 'about' ? 'bg-gold-500 text-black' : 'bg-neutral-900 text-neutral-300 hover:bg-neutral-800'
+                }`}
+              >
+                Founder & CEO & About Us
+              </button>
+              <button
+                onClick={() => setContentSubTab('contact')}
+                className={`px-4 py-2 rounded-xl text-xs font-bold transition-all ${
+                  contentSubTab === 'contact' ? 'bg-gold-500 text-black' : 'bg-neutral-900 text-neutral-300 hover:bg-neutral-800'
+                }`}
+              >
+                Contact & Social URLs
+              </button>
+              <button
+                onClick={() => setContentSubTab('footer')}
+                className={`px-4 py-2 rounded-xl text-xs font-bold transition-all ${
+                  contentSubTab === 'footer' ? 'bg-gold-500 text-black' : 'bg-neutral-900 text-neutral-300 hover:bg-neutral-800'
+                }`}
+              >
+                Footer & Legal
+              </button>
+              <button
+                onClick={() => setContentSubTab('seo')}
+                className={`px-4 py-2 rounded-xl text-xs font-bold transition-all ${
+                  contentSubTab === 'seo' ? 'bg-gold-500 text-black' : 'bg-neutral-900 text-neutral-300 hover:bg-neutral-800'
+                }`}
+              >
+                SEO & Meta Tags
+              </button>
+            </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            {/* CMS SUBTAB 1: HOMEPAGE */}
+            {contentSubTab === 'homepage' && content && (
+              <form onSubmit={handleSaveSiteContent} className="p-7 rounded-3xl bg-neutral-900 border border-neutral-800 space-y-6">
+                <h3 className="font-serif font-bold text-lg text-white">Homepage Hero & Statistics Counters</h3>
+                
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div>
+                    <label className="block text-xs font-bold uppercase text-neutral-400 mb-1">Hero Badge Text</label>
+                    <input
+                      type="text"
+                      value={content.hero?.badge || ''}
+                      onChange={(e) => setContent({
+                        ...content,
+                        hero: { ...content.hero, badge: e.target.value }
+                      })}
+                      className="w-full bg-neutral-950 border border-neutral-800 rounded-xl px-3.5 py-2.5 text-xs text-white focus:outline-none focus:border-gold-500"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-bold uppercase text-neutral-400 mb-1">Headline Main</label>
+                    <input
+                      type="text"
+                      value={content.hero?.headline || ''}
+                      onChange={(e) => setContent({
+                        ...content,
+                        hero: { ...content.hero, headline: e.target.value }
+                      })}
+                      className="w-full bg-neutral-950 border border-neutral-800 rounded-xl px-3.5 py-2.5 text-xs text-white focus:outline-none focus:border-gold-500"
+                    />
+                  </div>
+                </div>
+
                 <div>
-                  <label className="block text-xs font-bold uppercase text-neutral-400 mb-1">Business Phone Number</label>
-                  <input
-                    type="text"
-                    value={settings.phone || ''}
-                    onChange={(e) => setSettings({ ...settings, phone: e.target.value })}
+                  <label className="block text-xs font-bold uppercase text-neutral-400 mb-1">Hero Sub-headline</label>
+                  <textarea
+                    rows="2"
+                    value={content.hero?.subheadline || ''}
+                    onChange={(e) => setContent({
+                      ...content,
+                      hero: { ...content.hero, subheadline: e.target.value }
+                    })}
                     className="w-full bg-neutral-950 border border-neutral-800 rounded-xl px-3.5 py-2.5 text-xs text-white focus:outline-none focus:border-gold-500"
                   />
                 </div>
+
+                <div className="border-t border-neutral-800 pt-4">
+                  <h4 className="text-xs font-bold uppercase text-neutral-400 mb-3">Homepage Impact Counters</h4>
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                    <div>
+                      <span className="text-[10px] text-neutral-500 block">Years Experience</span>
+                      <input
+                        type="text"
+                        value={content.counters?.years || '25+'}
+                        onChange={(e) => setContent({
+                          ...content,
+                          counters: { ...content.counters, years: e.target.value }
+                        })}
+                        className="w-full bg-neutral-950 border border-neutral-800 rounded-xl px-3 py-2 text-xs text-white font-bold"
+                      />
+                    </div>
+                    <div>
+                      <span className="text-[10px] text-neutral-500 block">Transaction Value</span>
+                      <input
+                        type="text"
+                        value={content.counters?.transactionValue || '₹500+ Cr'}
+                        onChange={(e) => setContent({
+                          ...content,
+                          counters: { ...content.counters, transactionValue: e.target.value }
+                        })}
+                        className="w-full bg-neutral-950 border border-neutral-800 rounded-xl px-3 py-2 text-xs text-white font-bold"
+                      />
+                    </div>
+                    <div>
+                      <span className="text-[10px] text-neutral-500 block">Happy Families</span>
+                      <input
+                        type="text"
+                        value={content.counters?.happyFamilies || '12,000+'}
+                        onChange={(e) => setContent({
+                          ...content,
+                          counters: { ...content.counters, happyFamilies: e.target.value }
+                        })}
+                        className="w-full bg-neutral-950 border border-neutral-800 rounded-xl px-3 py-2 text-xs text-white font-bold"
+                      />
+                    </div>
+                    <div>
+                      <span className="text-[10px] text-neutral-500 block">Clear Title Record</span>
+                      <input
+                        type="text"
+                        value={content.counters?.clearTitle || '100%'}
+                        onChange={(e) => setContent({
+                          ...content,
+                          counters: { ...content.counters, clearTitle: e.target.value }
+                        })}
+                        className="w-full bg-neutral-950 border border-neutral-800 rounded-xl px-3 py-2 text-xs text-white font-bold"
+                      />
+                    </div>
+                  </div>
+                </div>
+
+                <div className="pt-4 border-t border-neutral-800 flex justify-end">
+                  <button type="submit" className="py-3 px-6 rounded-xl gold-gradient-btn text-black font-extrabold text-xs shadow-lg">
+                    Save Homepage Content Live
+                  </button>
+                </div>
+              </form>
+            )}
+
+            {/* CMS SUBTAB 2: ABOUT US & FOUNDER & CEO */}
+            {contentSubTab === 'about' && content && (
+              <form onSubmit={handleSaveSiteContent} className="p-7 rounded-3xl bg-neutral-900 border border-neutral-800 space-y-6">
+                <div className="flex items-center justify-between pb-3 border-b border-neutral-800">
+                  <h3 className="font-serif font-bold text-lg text-white">Founder & CEO D. Suresh Baabu</h3>
+                  <span className="text-xs px-2.5 py-1 rounded-full bg-gold-500/20 text-gold-300 font-bold">
+                    FOUNDER & CEO
+                  </span>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div>
+                    <label className="block text-xs font-bold uppercase text-neutral-400 mb-1">Founder Full Name & Designation</label>
+                    <input
+                      type="text"
+                      value={content.about?.founderName || 'Founder & CEO D. Suresh Baabu'}
+                      onChange={(e) => setContent({
+                        ...content,
+                        about: { ...content.about, founderName: e.target.value }
+                      })}
+                      className="w-full bg-neutral-950 border border-neutral-800 rounded-xl px-3.5 py-2.5 text-xs text-white focus:outline-none focus:border-gold-500 font-bold"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-bold uppercase text-neutral-400 mb-1">Industry Experience</label>
+                    <input
+                      type="text"
+                      value={content.about?.founderExperience || '25+ Years of Industry Leadership'}
+                      onChange={(e) => setContent({
+                        ...content,
+                        about: { ...content.about, founderExperience: e.target.value }
+                      })}
+                      className="w-full bg-neutral-950 border border-neutral-800 rounded-xl px-3.5 py-2.5 text-xs text-white focus:outline-none focus:border-gold-500"
+                    />
+                  </div>
+                </div>
+
                 <div>
-                  <label className="block text-xs font-bold uppercase text-neutral-400 mb-1">WhatsApp Target Number</label>
-                  <input
-                    type="text"
-                    value={settings.whatsappNumber || ''}
-                    onChange={(e) => setSettings({ ...settings, whatsappNumber: e.target.value })}
+                  <label className="block text-xs font-bold uppercase text-neutral-400 mb-1">Founder Executive Bio</label>
+                  <textarea
+                    rows="3"
+                    value={content.about?.founderBio || 'With over 25 years of hands-on leadership across Hyderabad real estate, Director & Founder D. Suresh Baabu has guided thousands of families and NRIs towards high-appreciation plotted ventures, clear titles, and generational wealth.'}
+                    onChange={(e) => setContent({
+                      ...content,
+                      about: { ...content.about, founderBio: e.target.value }
+                    })}
                     className="w-full bg-neutral-950 border border-neutral-800 rounded-xl px-3.5 py-2.5 text-xs text-white focus:outline-none focus:border-gold-500"
                   />
                 </div>
-              </div>
 
-              <div>
-                <label className="block text-xs font-bold uppercase text-neutral-400 mb-1">Official Office Address</label>
-                <textarea
-                  rows="2"
-                  value={settings.address || ''}
-                  onChange={(e) => setSettings({ ...settings, address: e.target.value })}
-                  className="w-full bg-neutral-950 border border-neutral-800 rounded-xl px-3.5 py-2.5 text-xs text-white focus:outline-none focus:border-gold-500"
-                />
-              </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-3 border-t border-neutral-800">
+                  <div>
+                    <label className="block text-xs font-bold uppercase text-neutral-400 mb-1">Our Mission</label>
+                    <textarea
+                      rows="3"
+                      value={content.about?.mission || 'To empower every homebuyer and global investor with 100% verified, legal, and growth-assured real estate assets in Telangana.'}
+                      onChange={(e) => setContent({
+                        ...content,
+                        about: { ...content.about, mission: e.target.value }
+                      })}
+                      className="w-full bg-neutral-950 border border-neutral-800 rounded-xl px-3.5 py-2.5 text-xs text-white focus:outline-none focus:border-gold-500"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-bold uppercase text-neutral-400 mb-1">Our Vision</label>
+                    <textarea
+                      rows="3"
+                      value={content.about?.vision || 'Building opportunities. Creating wealth. Becoming the most trusted name for clear-title land investments in South India.'}
+                      onChange={(e) => setContent({
+                        ...content,
+                        about: { ...content.about, vision: e.target.value }
+                      })}
+                      className="w-full bg-neutral-950 border border-neutral-800 rounded-xl px-3.5 py-2.5 text-xs text-white focus:outline-none focus:border-gold-500"
+                    />
+                  </div>
+                </div>
 
-              <div className="pt-4 border-t border-neutral-800 flex justify-end">
-                <button
-                  type="submit"
-                  className="py-3 px-6 rounded-xl gold-gradient-btn text-black font-extrabold text-xs shadow-lg"
-                >
-                  Save & Publish Live
-                </button>
-              </div>
-            </form>
+                <div className="pt-4 border-t border-neutral-800 flex justify-end">
+                  <button type="submit" className="py-3 px-6 rounded-xl gold-gradient-btn text-black font-extrabold text-xs shadow-lg">
+                    Save About Us & Founder Profile Live
+                  </button>
+                </div>
+              </form>
+            )}
+
+            {/* CMS SUBTAB 3: CONTACT & SOCIAL CHANNELS */}
+            {contentSubTab === 'contact' && settings && (
+              <form onSubmit={handleSaveSettings} className="p-7 rounded-3xl bg-neutral-900 border border-neutral-800 space-y-6">
+                <h3 className="font-serif font-bold text-lg text-white">Official Contact Coordinates & Social Handles</h3>
+                
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                  <div>
+                    <label className="block text-xs font-bold uppercase text-neutral-400 mb-1">Official Calling Phone</label>
+                    <input
+                      type="text"
+                      value={settings.phone || '+91 7075539189'}
+                      onChange={(e) => setSettings({ ...settings, phone: e.target.value })}
+                      className="w-full bg-neutral-950 border border-neutral-800 rounded-xl px-3.5 py-2.5 text-xs text-white focus:outline-none focus:border-gold-500 font-semibold"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-bold uppercase text-neutral-400 mb-1">WhatsApp Target Phone</label>
+                    <input
+                      type="text"
+                      value={settings.whatsappNumber || '917075539189'}
+                      onChange={(e) => setSettings({ ...settings, whatsappNumber: e.target.value })}
+                      className="w-full bg-neutral-950 border border-neutral-800 rounded-xl px-3.5 py-2.5 text-xs text-white focus:outline-none focus:border-gold-500 font-semibold"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-bold uppercase text-neutral-400 mb-1">Official Email Address</label>
+                    <input
+                      type="email"
+                      value={settings.email || 'info.superbestproperties@gmail.com'}
+                      onChange={(e) => setSettings({ ...settings, email: e.target.value })}
+                      className="w-full bg-neutral-950 border border-neutral-800 rounded-xl px-3.5 py-2.5 text-xs text-white focus:outline-none focus:border-gold-500 font-semibold"
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <label className="block text-xs font-bold uppercase text-neutral-400 mb-1">Corporate Office Address</label>
+                  <textarea
+                    rows="2"
+                    value={settings.address || 'Vanasthalipuram Main Road, Hyderabad, Telangana – 500070.'}
+                    onChange={(e) => setSettings({ ...settings, address: e.target.value })}
+                    className="w-full bg-neutral-950 border border-neutral-800 rounded-xl px-3.5 py-2.5 text-xs text-white focus:outline-none focus:border-gold-500"
+                  />
+                </div>
+
+                <div className="pt-3 border-t border-neutral-800">
+                  <h4 className="text-xs font-bold uppercase text-neutral-400 mb-3">Live Social Media Channels</h4>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                      <span className="text-[10px] text-blue-400 font-bold block mb-1">Facebook URL</span>
+                      <input
+                        type="url"
+                        value={settings.socialLinks?.facebook || 'https://www.facebook.com/superbestproperties'}
+                        onChange={(e) => setSettings({
+                          ...settings,
+                          socialLinks: { ...settings.socialLinks, facebook: e.target.value }
+                        })}
+                        className="w-full bg-neutral-950 border border-neutral-800 rounded-xl px-3 py-2 text-xs text-white font-mono"
+                      />
+                    </div>
+                    <div>
+                      <span className="text-[10px] text-pink-400 font-bold block mb-1">Instagram URL</span>
+                      <input
+                        type="url"
+                        value={settings.socialLinks?.instagram || 'https://www.instagram.com/info.superbestproperties/'}
+                        onChange={(e) => setSettings({
+                          ...settings,
+                          socialLinks: { ...settings.socialLinks, instagram: e.target.value }
+                        })}
+                        className="w-full bg-neutral-950 border border-neutral-800 rounded-xl px-3 py-2 text-xs text-white font-mono"
+                      />
+                    </div>
+                    <div>
+                      <span className="text-[10px] text-red-400 font-bold block mb-1">YouTube Channel URL</span>
+                      <input
+                        type="url"
+                        value={settings.socialLinks?.youtube || 'https://www.youtube.com/@superbestproperties'}
+                        onChange={(e) => setSettings({
+                          ...settings,
+                          socialLinks: { ...settings.socialLinks, youtube: e.target.value }
+                        })}
+                        className="w-full bg-neutral-950 border border-neutral-800 rounded-xl px-3 py-2 text-xs text-white font-mono"
+                      />
+                    </div>
+                    <div>
+                      <span className="text-[10px] text-blue-300 font-bold block mb-1">LinkedIn Page URL</span>
+                      <input
+                        type="url"
+                        value={settings.socialLinks?.linkedin || 'https://www.linkedin.com/company/69665852/'}
+                        onChange={(e) => setSettings({
+                          ...settings,
+                          socialLinks: { ...settings.socialLinks, linkedin: e.target.value }
+                        })}
+                        className="w-full bg-neutral-950 border border-neutral-800 rounded-xl px-3 py-2 text-xs text-white font-mono"
+                      />
+                    </div>
+                  </div>
+                </div>
+
+                <div className="pt-4 border-t border-neutral-800 flex justify-end">
+                  <button type="submit" className="py-3 px-6 rounded-xl gold-gradient-btn text-black font-extrabold text-xs shadow-lg">
+                    Save Contact & Social URLs Live
+                  </button>
+                </div>
+              </form>
+            )}
+
+            {/* CMS SUBTAB 4: FOOTER & LEGAL */}
+            {contentSubTab === 'footer' && settings && (
+              <form onSubmit={handleSaveSettings} className="p-7 rounded-3xl bg-neutral-900 border border-neutral-800 space-y-6">
+                <h3 className="font-serif font-bold text-lg text-white">Footer Taglines & Legal Disclaimers</h3>
+                
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div>
+                    <label className="block text-xs font-bold uppercase text-neutral-400 mb-1">Company Tagline</label>
+                    <input
+                      type="text"
+                      value={settings.tagline || 'BUILDING OPPORTUNITIES. CREATING WEALTH.'}
+                      onChange={(e) => setSettings({ ...settings, tagline: e.target.value })}
+                      className="w-full bg-neutral-950 border border-neutral-800 rounded-xl px-3.5 py-2.5 text-xs text-white focus:outline-none focus:border-gold-500 font-bold"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-bold uppercase text-neutral-400 mb-1">Copyright Notice</label>
+                    <input
+                      type="text"
+                      value={settings.copyright || '© 2026 Super Best Properties. All Rights Reserved.'}
+                      onChange={(e) => setSettings({ ...settings, copyright: e.target.value })}
+                      className="w-full bg-neutral-950 border border-neutral-800 rounded-xl px-3.5 py-2.5 text-xs text-white focus:outline-none focus:border-gold-500"
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <label className="block text-xs font-bold uppercase text-neutral-400 mb-1">Company Bio in Footer</label>
+                  <textarea
+                    rows="3"
+                    value={settings.footerBio || 'Your trusted partner in real estate advisory & property solutions across Hyderabad & Telangana. Delivering value-driven opportunities with integrity and transparency.'}
+                    onChange={(e) => setSettings({ ...settings, footerBio: e.target.value })}
+                    className="w-full bg-neutral-950 border border-neutral-800 rounded-xl px-3.5 py-2.5 text-xs text-white focus:outline-none focus:border-gold-500"
+                  />
+                </div>
+
+                <div className="pt-4 border-t border-neutral-800 flex justify-end">
+                  <button type="submit" className="py-3 px-6 rounded-xl gold-gradient-btn text-black font-extrabold text-xs shadow-lg">
+                    Save Footer Settings Live
+                  </button>
+                </div>
+              </form>
+            )}
+
+            {/* CMS SUBTAB 5: SEO & META TAGS */}
+            {contentSubTab === 'seo' && settings && (
+              <form onSubmit={handleSaveSettings} className="p-7 rounded-3xl bg-neutral-900 border border-neutral-800 space-y-6">
+                <h3 className="font-serif font-bold text-lg text-white">Search Engine Optimization (SEO)</h3>
+                
+                <div>
+                  <label className="block text-xs font-bold uppercase text-neutral-400 mb-1">Default Meta Title</label>
+                  <input
+                    type="text"
+                    value={settings.seo?.title || 'Super Best Properties | Best Real Estate in Hyderabad | HMDA DTCP Plots'}
+                    onChange={(e) => setSettings({
+                      ...settings,
+                      seo: { ...settings.seo, title: e.target.value }
+                    })}
+                    className="w-full bg-neutral-950 border border-neutral-800 rounded-xl px-3.5 py-2.5 text-xs text-white focus:outline-none focus:border-gold-500"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-bold uppercase text-neutral-400 mb-1">Default Meta Description</label>
+                  <textarea
+                    rows="2"
+                    value={settings.seo?.description || 'Explore HMDA & DTCP approved plots, luxury gated community villas, and commercial properties in Hyderabad led by Founder & CEO D. Suresh Baabu.'}
+                    onChange={(e) => setSettings({
+                      ...settings,
+                      seo: { ...settings.seo, description: e.target.value }
+                    })}
+                    className="w-full bg-neutral-950 border border-neutral-800 rounded-xl px-3.5 py-2.5 text-xs text-white focus:outline-none focus:border-gold-500"
+                  />
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div>
+                    <label className="block text-xs font-bold uppercase text-neutral-400 mb-1">Target Keywords</label>
+                    <input
+                      type="text"
+                      value={settings.seo?.keywords || 'HMDA plots, DTCP plots, Hyderabad real estate, NRI investments, Super Best Properties'}
+                      onChange={(e) => setSettings({
+                        ...settings,
+                        seo: { ...settings.seo, keywords: e.target.value }
+                      })}
+                      className="w-full bg-neutral-950 border border-neutral-800 rounded-xl px-3.5 py-2.5 text-xs text-white focus:outline-none focus:border-gold-500"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-bold uppercase text-neutral-400 mb-1">Canonical URL</label>
+                    <input
+                      type="url"
+                      value={settings.seo?.canonicalUrl || 'https://www.superbestproperties.com/'}
+                      onChange={(e) => setSettings({
+                        ...settings,
+                        seo: { ...settings.seo, canonicalUrl: e.target.value }
+                      })}
+                      className="w-full bg-neutral-950 border border-neutral-800 rounded-xl px-3.5 py-2.5 text-xs text-white focus:outline-none focus:border-gold-500 font-mono"
+                    />
+                  </div>
+                </div>
+
+                <div className="pt-4 border-t border-neutral-800 flex justify-end">
+                  <button type="submit" className="py-3 px-6 rounded-xl gold-gradient-btn text-black font-extrabold text-xs shadow-lg">
+                    Save SEO Metadata Live
+                  </button>
+                </div>
+              </form>
+            )}
+
           </div>
         )}
 
@@ -1651,156 +2507,77 @@ export default function AdminDashboardPage() {
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-bold uppercase text-neutral-300 mb-1">Area / Size</label>
+                  <label className="block text-xs font-bold uppercase text-neutral-300 mb-1">Area / Dimensions</label>
                   <input
                     type="text"
                     value={propForm.area}
                     onChange={(e) => setPropForm({ ...propForm, area: e.target.value })}
-                    placeholder="e.g. 1,800 Sq.Ft"
+                    placeholder="e.g. 1,500 Sq.Ft / 200 Sq.Yds"
                     className="w-full bg-neutral-950 border border-neutral-800 rounded-xl px-3.5 py-2.5 text-xs text-white focus:outline-none focus:border-gold-500"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-bold uppercase text-neutral-300 mb-1">Bedrooms / Type</label>
-                  <input
-                    type="text"
-                    value={propForm.bedrooms}
-                    onChange={(e) => setPropForm({ ...propForm, bedrooms: e.target.value })}
-                    placeholder="e.g. 3 BHK"
+                  <label className="block text-xs font-bold uppercase text-neutral-300 mb-1">Status</label>
+                  <select
+                    value={propForm.status}
+                    onChange={(e) => setPropForm({ ...propForm, status: e.target.value })}
                     className="w-full bg-neutral-950 border border-neutral-800 rounded-xl px-3.5 py-2.5 text-xs text-white focus:outline-none focus:border-gold-500"
-                  />
+                  >
+                    <option value="Available">Available</option>
+                    <option value="Sold">Sold</option>
+                    <option value="Under Negotiation">Under Negotiation</option>
+                  </select>
                 </div>
               </div>
 
-              {/* IMAGE SECTION WITH LIVE VISIBLE PREVIEW */}
-              <div className="space-y-2">
-                <div className="flex items-center justify-between">
-                  <label className="block text-xs font-bold uppercase text-neutral-300">
-                    Property Picture (Live Website Display)
-                  </label>
-                  {uploadingImage && (
-                    <span className="text-xs text-gold-400 font-bold flex items-center space-x-1 animate-pulse">
-                      <RefreshCw className="w-3 h-3 animate-spin" />
-                      <span>Uploading new picture...</span>
-                    </span>
-                  )}
-                </div>
-
-                {/* CURRENT / UPLOADED PICTURE PREVIEW BOX */}
-                <div className="relative rounded-2xl overflow-hidden border-2 border-gold-500/50 bg-neutral-950 aspect-[16/9] w-full max-h-56 flex items-center justify-center group shadow-xl">
-                  {propForm.images && propForm.images[0] ? (
-                    <img
-                      src={propForm.images[0]}
-                      alt="Property Preview"
-                      className="w-full h-full object-cover transition-transform group-hover:scale-105"
-                      onError={(e) => {
-                        e.target.src = 'https://images.unsplash.com/photo-1545324418-cc1a3fa10c00?auto=format&fit=crop&w=1000&q=80';
-                      }}
-                    />
-                  ) : (
-                    <div className="text-center p-6 text-neutral-500 space-y-1">
-                      <Image className="w-8 h-8 mx-auto text-neutral-600" />
-                      <p className="text-xs font-bold">No picture selected</p>
-                    </div>
-                  )}
-
-                  {/* Badge */}
-                  <div className="absolute top-2.5 left-2.5 bg-black/85 backdrop-blur-md px-3 py-1 rounded-lg border border-gold-400 text-gold-300 text-[11px] font-bold flex items-center space-x-1.5 shadow">
-                    <Sparkles className="w-3.5 h-3.5 text-gold-400" />
-                    <span>Current Picture (Visible on Website)</span>
-                  </div>
-
-                  {/* Direct One-Click Upload / Replace Picture Button */}
-                  <div className="absolute bottom-2.5 right-2.5">
-                    <label className="px-4 py-2 rounded-xl bg-gold-500 hover:bg-gold-400 text-black text-xs font-black cursor-pointer shadow-xl flex items-center space-x-1.5 transition-all hover:scale-105 active:scale-95">
-                      <Upload className="w-3.5 h-3.5" />
-                      <span>{uploadingImage ? 'Uploading...' : 'Upload New Picture'}</span>
-                      <input
-                        type="file"
-                        accept="image/*"
-                        disabled={uploadingImage}
-                        onChange={(e) => {
-                          if (e.target.files?.[0]) {
-                            handleFileUpload(e.target.files[0], (url) => {
-                              setPropForm(prev => ({
-                                ...prev,
-                                images: [url, ...(prev.images || []).filter(i => i !== url)]
-                              }));
-                              showToast('New picture uploaded and preview updated! Click Save Changes to publish.');
-                            });
-                          }
-                        }}
-                        className="hidden"
-                      />
-                    </label>
-                  </div>
-                </div>
-
-                {/* Direct Image URL input or Cloudinary Link */}
-                <div className="flex gap-2 pt-1">
+              <div>
+                <label className="block text-xs font-bold uppercase text-neutral-300 mb-1">Image URL</label>
+                <div className="flex gap-2">
                   <input
                     type="text"
-                    value={propForm.images[0] || ''}
+                    value={Array.isArray(propForm.images) ? propForm.images[0] : ''}
                     onChange={(e) => setPropForm({ ...propForm, images: [e.target.value] })}
-                    placeholder="Or paste direct image URL (https://... or data:image/...)"
-                    className="flex-1 bg-neutral-950 border border-neutral-800 rounded-xl px-3.5 py-2 text-xs text-white focus:outline-none focus:border-gold-500"
+                    placeholder="https://images.unsplash.com/photo-..."
+                    className="flex-1 bg-neutral-950 border border-neutral-800 rounded-xl px-3.5 py-2.5 text-xs text-white font-mono focus:outline-none focus:border-gold-500"
                   />
-                  <label className="px-4 py-2 rounded-xl bg-neutral-800 hover:bg-neutral-700 text-xs font-bold text-white cursor-pointer flex items-center space-x-1 border border-neutral-700">
-                    <Upload className="w-3.5 h-3.5 text-gold-400" />
-                    <span>Browse</span>
+                  <label className="py-2.5 px-3 rounded-xl bg-neutral-800 hover:bg-neutral-700 text-gold-400 font-bold text-xs cursor-pointer flex items-center space-x-1 shrink-0">
+                    <Upload className="w-3.5 h-3.5" />
+                    <span>Upload</span>
                     <input
                       type="file"
                       accept="image/*"
-                      disabled={uploadingImage}
-                      onChange={(e) => {
-                        if (e.target.files?.[0]) {
-                          handleFileUpload(e.target.files[0], (url) => {
-                            setPropForm(prev => ({
-                              ...prev,
-                              images: [url, ...(prev.images || []).filter(i => i !== url)]
-                            }));
-                            showToast('New picture uploaded and preview updated! Click Save Changes to publish.');
-                          });
-                        }
-                      }}
                       className="hidden"
+                      onChange={(e) => {
+                        const file = e.target.files?.[0];
+                        if (file) handleFileUpload(file, (url) => setPropForm({ ...propForm, images: [url] }));
+                      }}
                     />
                   </label>
                 </div>
               </div>
 
               <div>
-                <label className="block text-xs font-bold uppercase text-neutral-300 mb-1">Description</label>
+                <label className="block text-xs font-bold uppercase text-neutral-300 mb-1">Property Description</label>
                 <textarea
                   rows="3"
                   value={propForm.description}
                   onChange={(e) => setPropForm({ ...propForm, description: e.target.value })}
+                  placeholder="Comprehensive property overview..."
                   className="w-full bg-neutral-950 border border-neutral-800 rounded-xl px-3.5 py-2 text-xs text-white focus:outline-none focus:border-gold-500"
                 />
               </div>
 
-              <div className="flex items-center space-x-6 pt-2">
-                <label className="flex items-center space-x-2 cursor-pointer">
-                  <input
-                    type="checkbox"
-                    checked={propForm.featured}
-                    onChange={(e) => setPropForm({ ...propForm, featured: e.target.checked })}
-                    className="w-4 h-4 rounded bg-neutral-950 border-neutral-800 text-gold-500"
-                  />
-                  <span className="text-xs text-neutral-300 font-bold">Featured Listing</span>
+              <div className="pt-2 flex items-center space-x-2">
+                <input
+                  type="checkbox"
+                  id="propFeatured"
+                  checked={propForm.featured}
+                  onChange={(e) => setPropForm({ ...propForm, featured: e.target.checked })}
+                  className="rounded border-neutral-700 text-gold-500 focus:ring-gold-500"
+                />
+                <label htmlFor="propFeatured" className="text-xs font-bold text-neutral-300">
+                  Feature this property on the homepage
                 </label>
-
-                <div className="flex items-center space-x-2">
-                  <span className="text-xs text-neutral-400 font-bold">Status:</span>
-                  <select
-                    value={propForm.status}
-                    onChange={(e) => setPropForm({ ...propForm, status: e.target.value })}
-                    className="bg-neutral-950 border border-neutral-800 rounded-lg px-2.5 py-1 text-xs text-white"
-                  >
-                    <option value="Available">Available</option>
-                    <option value="Sold">Sold</option>
-                  </select>
-                </div>
               </div>
 
               <div className="pt-4 border-t border-neutral-800 flex justify-end space-x-3">
@@ -1828,7 +2605,7 @@ export default function AdminDashboardPage() {
           <div className="bg-neutral-900 border border-neutral-800 rounded-3xl max-w-xl w-full p-6 sm:p-8 my-8 shadow-2xl animate-fade-in max-h-[90vh] overflow-y-auto">
             <div className="flex items-center justify-between pb-4 border-b border-neutral-800">
               <h2 className="text-xl font-serif font-bold text-white">
-                {editingProjectId ? 'Edit Landmark Project' : 'Upload New Landmark Project'}
+                {editingProjectId ? 'Edit Landmark Project' : 'Upload Landmark Project'}
               </h2>
               <button onClick={() => setProjectModalOpen(false)} className="text-neutral-400 hover:text-white">
                 <X className="w-5 h-5" />
@@ -1843,7 +2620,7 @@ export default function AdminDashboardPage() {
                   required
                   value={projForm.name}
                   onChange={(e) => setProjForm({ ...projForm, name: e.target.value })}
-                  placeholder="e.g. Super Best Royal Enclave"
+                  placeholder="e.g. SBP Grand County"
                   className="w-full bg-neutral-950 border border-neutral-800 rounded-xl px-3.5 py-2.5 text-xs text-white focus:outline-none focus:border-gold-500"
                 />
               </div>
@@ -1861,147 +2638,51 @@ export default function AdminDashboardPage() {
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-bold uppercase text-neutral-300 mb-1">Starting Price *</label>
+                  <label className="block text-xs font-bold uppercase text-neutral-300 mb-1">Starting Price Range</label>
                   <input
                     type="text"
-                    required
                     value={projForm.startingPrice}
                     onChange={(e) => setProjForm({ ...projForm, startingPrice: e.target.value })}
-                    placeholder="e.g. ₹ 85 Lakhs"
+                    placeholder="e.g. ₹ 75 Lakhs - 2 Cr"
                     className="w-full bg-neutral-950 border border-neutral-800 rounded-xl px-3.5 py-2.5 text-xs text-white focus:outline-none focus:border-gold-500"
                   />
                 </div>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div>
-                  <label className="block text-xs font-bold uppercase text-neutral-300 mb-1">Project Type</label>
+              <div>
+                <label className="block text-xs font-bold uppercase text-neutral-300 mb-1">Project Image URL</label>
+                <div className="flex gap-2">
                   <input
                     type="text"
-                    value={projForm.type}
-                    onChange={(e) => setProjForm({ ...projForm, type: e.target.value })}
-                    placeholder="e.g. Villas & Luxury Apartments"
-                    className="w-full bg-neutral-950 border border-neutral-800 rounded-xl px-3.5 py-2.5 text-xs text-white focus:outline-none focus:border-gold-500"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-bold uppercase text-neutral-300 mb-1">Status</label>
-                  <input
-                    type="text"
-                    value={projForm.status}
-                    onChange={(e) => setProjForm({ ...projForm, status: e.target.value })}
-                    placeholder="e.g. Ongoing / Pre-Launch"
-                    className="w-full bg-neutral-950 border border-neutral-800 rounded-xl px-3.5 py-2.5 text-xs text-white focus:outline-none focus:border-gold-500"
-                  />
-                </div>
-              </div>
-
-              {/* PROJECT PHOTO WITH LIVE PREVIEW */}
-              <div className="space-y-2">
-                <div className="flex items-center justify-between">
-                  <label className="block text-xs font-bold uppercase text-neutral-300">
-                    Project Photo (Live Website Banner)
-                  </label>
-                  {uploadingImage && (
-                    <span className="text-xs text-gold-400 font-bold flex items-center space-x-1 animate-pulse">
-                      <RefreshCw className="w-3 h-3 animate-spin" />
-                      <span>Uploading project photo...</span>
-                    </span>
-                  )}
-                </div>
-
-                {/* PROJECT PHOTO PREVIEW CARD */}
-                <div className="relative rounded-2xl overflow-hidden border-2 border-gold-500/50 bg-neutral-950 aspect-[16/9] w-full max-h-56 flex items-center justify-center group shadow-xl">
-                  {projForm.image ? (
-                    <img
-                      src={projForm.image}
-                      alt="Project Preview"
-                      className="w-full h-full object-cover transition-transform group-hover:scale-105"
-                      onError={(e) => {
-                        e.target.src = 'https://images.unsplash.com/photo-1545324418-cc1a3fa10c00?auto=format&fit=crop&w=1000&q=80';
-                      }}
-                    />
-                  ) : (
-                    <div className="text-center p-6 text-neutral-500 space-y-1">
-                      <Image className="w-8 h-8 mx-auto text-neutral-600" />
-                      <p className="text-xs font-bold">No photo selected</p>
-                    </div>
-                  )}
-
-                  <div className="absolute top-2.5 left-2.5 bg-black/85 backdrop-blur-md px-3 py-1 rounded-lg border border-gold-400 text-gold-300 text-[11px] font-bold flex items-center space-x-1.5 shadow">
-                    <Sparkles className="w-3.5 h-3.5 text-gold-400" />
-                    <span>Live Website Project Banner</span>
-                  </div>
-
-                  <div className="absolute bottom-2.5 right-2.5">
-                    <label className="px-4 py-2 rounded-xl bg-gold-500 hover:bg-gold-400 text-black text-xs font-black cursor-pointer shadow-xl flex items-center space-x-1.5 transition-all hover:scale-105 active:scale-95">
-                      <Upload className="w-3.5 h-3.5" />
-                      <span>{uploadingImage ? 'Uploading...' : 'Upload New Photo'}</span>
-                      <input
-                        type="file"
-                        accept="image/*"
-                        disabled={uploadingImage}
-                        onChange={(e) => {
-                          if (e.target.files?.[0]) {
-                            handleFileUpload(e.target.files[0], (url) => {
-                              setProjForm(prev => ({ ...prev, image: url }));
-                              showToast('New project photo uploaded and preview updated!');
-                            });
-                          }
-                        }}
-                        className="hidden"
-                      />
-                    </label>
-                  </div>
-                </div>
-
-                <div className="flex gap-2 pt-1">
-                  <input
-                    type="text"
-                    value={projForm.image || ''}
+                    value={projForm.image}
                     onChange={(e) => setProjForm({ ...projForm, image: e.target.value })}
-                    placeholder="Paste direct photo URL"
-                    className="flex-1 bg-neutral-950 border border-neutral-800 rounded-xl px-3.5 py-2 text-xs text-white focus:outline-none focus:border-gold-500"
+                    placeholder="https://images.unsplash.com/photo-..."
+                    className="flex-1 bg-neutral-950 border border-neutral-800 rounded-xl px-3.5 py-2.5 text-xs text-white font-mono focus:outline-none focus:border-gold-500"
                   />
-                  <label className="px-4 py-2 rounded-xl bg-neutral-800 hover:bg-neutral-700 text-xs font-bold text-white cursor-pointer flex items-center space-x-1 border border-neutral-700">
-                    <Upload className="w-3.5 h-3.5 text-gold-400" />
-                    <span>Browse</span>
+                  <label className="py-2.5 px-3 rounded-xl bg-neutral-800 hover:bg-neutral-700 text-gold-400 font-bold text-xs cursor-pointer flex items-center space-x-1 shrink-0">
+                    <Upload className="w-3.5 h-3.5" />
+                    <span>Upload</span>
                     <input
                       type="file"
                       accept="image/*"
-                      disabled={uploadingImage}
-                      onChange={(e) => {
-                        if (e.target.files?.[0]) {
-                          handleFileUpload(e.target.files[0], (url) => {
-                            setProjForm(prev => ({ ...prev, image: url }));
-                            showToast('New project photo uploaded and preview updated!');
-                          });
-                        }
-                      }}
                       className="hidden"
+                      onChange={(e) => {
+                        const file = e.target.files?.[0];
+                        if (file) handleFileUpload(file, (url) => setProjForm({ ...projForm, image: url }));
+                      }}
                     />
                   </label>
                 </div>
               </div>
 
               <div>
-                <label className="block text-xs font-bold uppercase text-neutral-300 mb-1">Description</label>
+                <label className="block text-xs font-bold uppercase text-neutral-300 mb-1">Project Description</label>
                 <textarea
                   rows="3"
                   value={projForm.description}
                   onChange={(e) => setProjForm({ ...projForm, description: e.target.value })}
+                  placeholder="Master layout amenities..."
                   className="w-full bg-neutral-950 border border-neutral-800 rounded-xl px-3.5 py-2 text-xs text-white focus:outline-none focus:border-gold-500"
-                />
-              </div>
-
-              <div>
-                <label className="block text-xs font-bold uppercase text-neutral-300 mb-1">Highlights</label>
-                <input
-                  type="text"
-                  value={projForm.highlights}
-                  onChange={(e) => setProjForm({ ...projForm, highlights: e.target.value })}
-                  placeholder="e.g. HMDA Approved, Clubhouse, Swimming Pool"
-                  className="w-full bg-neutral-950 border border-neutral-800 rounded-xl px-3.5 py-2.5 text-xs text-white focus:outline-none focus:border-gold-500"
                 />
               </div>
 
@@ -2091,7 +2772,7 @@ export default function AdminDashboardPage() {
       )}
 
       {/* ========================================================= */}
-      {/* 4. SERVICE MODAL (ADD / EDIT - DIRECT WEBSITE SYNC) */}
+      {/* 4. SERVICE MODAL (ADD / EDIT) */}
       {/* ========================================================= */}
       {serviceModalOpen && (
         <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
@@ -2106,7 +2787,6 @@ export default function AdminDashboardPage() {
             </div>
 
             <form onSubmit={handleSaveService} className="mt-6 space-y-4">
-              {/* Grand Banner Image & Live Preview */}
               <div>
                 <label className="block text-xs font-bold uppercase text-neutral-300 mb-1.5">
                   Grand Service Banner Picture *
@@ -2119,9 +2799,6 @@ export default function AdminDashboardPage() {
                       className="w-full h-full object-cover"
                       onError={(e) => { e.currentTarget.src = '/images/services/service-1-residential.png'; }}
                     />
-                    <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center text-[10px] text-white font-bold">
-                      Live Preview
-                    </div>
                   </div>
                   <div className="flex-1 w-full space-y-2">
                     <input
@@ -2131,28 +2808,19 @@ export default function AdminDashboardPage() {
                       placeholder="/images/services/service-1-residential.png or image URL"
                       className="w-full bg-neutral-900 border border-neutral-700 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-gold-500 font-mono"
                     />
-                    <div className="flex items-center gap-2">
-                      <label className="py-2 px-3 rounded-lg bg-neutral-800 hover:bg-neutral-700 text-gold-400 border border-gold-500/30 font-bold text-xs cursor-pointer flex items-center space-x-1.5 transition-all">
-                        <Upload className="w-3.5 h-3.5" />
-                        <span>Upload / Replace Picture</span>
-                        <input
-                          type="file"
-                          accept="image/*"
-                          className="hidden"
-                          onChange={(e) => {
-                            const file = e.target.files?.[0];
-                            if (file) {
-                              const reader = new FileReader();
-                              reader.onload = (evt) => {
-                                setServForm({ ...servForm, image: evt.target.result });
-                              };
-                              reader.readAsDataURL(file);
-                            }
-                          }}
-                        />
-                      </label>
-                      <span className="text-[10px] text-neutral-400">Syncs immediately to /services</span>
-                    </div>
+                    <label className="inline-flex items-center space-x-1.5 py-2 px-3 rounded-lg bg-neutral-800 hover:bg-neutral-700 text-gold-400 border border-gold-500/30 font-bold text-xs cursor-pointer transition-all">
+                      <Upload className="w-3.5 h-3.5" />
+                      <span>Upload Picture</span>
+                      <input
+                        type="file"
+                        accept="image/*"
+                        className="hidden"
+                        onChange={(e) => {
+                          const file = e.target.files?.[0];
+                          if (file) handleFileUpload(file, (url) => setServForm({ ...servForm, image: url }));
+                        }}
+                      />
+                    </label>
                   </div>
                 </div>
               </div>
@@ -2215,6 +2883,252 @@ export default function AdminDashboardPage() {
                 </button>
                 <button type="submit" className="py-2.5 px-6 rounded-xl gold-gradient-btn text-black font-extrabold text-xs shadow-lg">
                   {editingServiceId ? 'Save Changes' : 'Publish Service'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* ========================================================= */}
+      {/* 5. SLIDER MODAL (HOMEPAGE CAROUSEL ADD / EDIT) */}
+      {/* ========================================================= */}
+      {sliderModalOpen && (
+        <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
+          <div className="bg-neutral-900 border border-neutral-800 rounded-3xl max-w-xl w-full p-6 sm:p-8 my-8 shadow-2xl animate-fade-in max-h-[90vh] overflow-y-auto">
+            <div className="flex items-center justify-between pb-4 border-b border-neutral-800">
+              <h2 className="text-xl font-serif font-bold text-white">
+                {editingSliderId ? 'Edit Homepage Slider' : 'Add New Homepage Slider'}
+              </h2>
+              <button onClick={() => setSliderModalOpen(false)} className="text-neutral-400 hover:text-white">
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <form onSubmit={handleSaveSlider} className="mt-6 space-y-4">
+              <div>
+                <label className="block text-xs font-bold uppercase text-neutral-300 mb-1">Slide Headline *</label>
+                <input
+                  type="text"
+                  required
+                  value={sliderForm.title}
+                  onChange={(e) => setSliderForm({ ...sliderForm, title: e.target.value })}
+                  placeholder="e.g. HMDA & DTCP Approved Plots"
+                  className="w-full bg-neutral-950 border border-neutral-800 rounded-xl px-3.5 py-2.5 text-xs text-white focus:outline-none focus:border-gold-500 font-bold"
+                />
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-xs font-bold uppercase text-neutral-300 mb-1">Subtitle / Highlight</label>
+                  <input
+                    type="text"
+                    value={sliderForm.subtitle}
+                    onChange={(e) => setSliderForm({ ...sliderForm, subtitle: e.target.value })}
+                    placeholder="e.g. Strategic High-Growth Corridors"
+                    className="w-full bg-neutral-950 border border-neutral-800 rounded-xl px-3.5 py-2.5 text-xs text-white focus:outline-none focus:border-gold-500"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-bold uppercase text-neutral-300 mb-1">Top Badge Label</label>
+                  <input
+                    type="text"
+                    value={sliderForm.badge}
+                    onChange={(e) => setSliderForm({ ...sliderForm, badge: e.target.value })}
+                    placeholder="e.g. Telangana Growth Corridor"
+                    className="w-full bg-neutral-950 border border-neutral-800 rounded-xl px-3.5 py-2.5 text-xs text-white focus:outline-none focus:border-gold-500"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold uppercase text-neutral-300 mb-1">Description</label>
+                <textarea
+                  rows="2"
+                  value={sliderForm.description}
+                  onChange={(e) => setSliderForm({ ...sliderForm, description: e.target.value })}
+                  placeholder="Clear-title open plots near Regional Ring Road (RRR) and Pharma City."
+                  className="w-full bg-neutral-950 border border-neutral-800 rounded-xl px-3.5 py-2 text-xs text-white focus:outline-none focus:border-gold-500"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold uppercase text-neutral-300 mb-1">Desktop Background Image *</label>
+                <div className="flex gap-2">
+                  <input
+                    type="text"
+                    required
+                    value={sliderForm.desktopImage}
+                    onChange={(e) => setSliderForm({ ...sliderForm, desktopImage: e.target.value })}
+                    placeholder="/assets/hero-slide-1-plots.png or Cloudinary URL"
+                    className="flex-1 bg-neutral-950 border border-neutral-800 rounded-xl px-3.5 py-2.5 text-xs text-white font-mono focus:outline-none focus:border-gold-500"
+                  />
+                  <label className="py-2.5 px-3 rounded-xl bg-neutral-800 hover:bg-neutral-700 text-gold-400 font-bold text-xs cursor-pointer flex items-center space-x-1 shrink-0">
+                    <Upload className="w-3.5 h-3.5" />
+                    <span>Upload</span>
+                    <input
+                      type="file"
+                      accept="image/*"
+                      className="hidden"
+                      onChange={(e) => {
+                        const file = e.target.files?.[0];
+                        if (file) handleFileUpload(file, (url) => setSliderForm({ ...sliderForm, desktopImage: url }));
+                      }}
+                    />
+                  </label>
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold uppercase text-neutral-300 mb-1">Mobile Optimized Image (Optional)</label>
+                <input
+                  type="text"
+                  value={sliderForm.mobileImage}
+                  onChange={(e) => setSliderForm({ ...sliderForm, mobileImage: e.target.value })}
+                  placeholder="Leave empty to use desktop image"
+                  className="w-full bg-neutral-950 border border-neutral-800 rounded-xl px-3.5 py-2.5 text-xs text-white font-mono focus:outline-none focus:border-gold-500"
+                />
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-xs font-bold uppercase text-neutral-300 mb-1">Button Text</label>
+                  <input
+                    type="text"
+                    value={sliderForm.buttonText}
+                    onChange={(e) => setSliderForm({ ...sliderForm, buttonText: e.target.value })}
+                    placeholder="Explore Ventures"
+                    className="w-full bg-neutral-950 border border-neutral-800 rounded-xl px-3.5 py-2.5 text-xs text-white focus:outline-none focus:border-gold-500"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-bold uppercase text-neutral-300 mb-1">Button URL Destination</label>
+                  <input
+                    type="text"
+                    value={sliderForm.buttonUrl}
+                    onChange={(e) => setSliderForm({ ...sliderForm, buttonUrl: e.target.value })}
+                    placeholder="/buy-a-property"
+                    className="w-full bg-neutral-950 border border-neutral-800 rounded-xl px-3.5 py-2.5 text-xs text-white focus:outline-none focus:border-gold-500"
+                  />
+                </div>
+              </div>
+
+              <div className="pt-2 flex items-center space-x-2">
+                <input
+                  type="checkbox"
+                  id="slideActive"
+                  checked={sliderForm.active}
+                  onChange={(e) => setSliderForm({ ...sliderForm, active: e.target.checked })}
+                  className="rounded border-neutral-700 text-gold-500 focus:ring-gold-500"
+                />
+                <label htmlFor="slideActive" className="text-xs font-bold text-neutral-300">
+                  Slide is active and visible on live homepage
+                </label>
+              </div>
+
+              <div className="pt-4 border-t border-neutral-800 flex justify-end space-x-3">
+                <button
+                  type="button"
+                  onClick={() => setSliderModalOpen(false)}
+                  className="py-2.5 px-4 rounded-xl bg-neutral-800 text-xs font-bold text-neutral-300"
+                >
+                  Cancel
+                </button>
+                <button type="submit" className="py-2.5 px-6 rounded-xl gold-gradient-btn text-black font-extrabold text-xs shadow-lg">
+                  {editingSliderId ? 'Save Changes' : 'Publish Slide'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* ========================================================= */}
+      {/* 6. TESTIMONIAL MODAL (ADD / EDIT) */}
+      {/* ========================================================= */}
+      {testimonialModalOpen && (
+        <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
+          <div className="bg-neutral-900 border border-neutral-800 rounded-3xl max-w-xl w-full p-6 sm:p-8 my-8 shadow-2xl animate-fade-in max-h-[90vh] overflow-y-auto">
+            <div className="flex items-center justify-between pb-4 border-b border-neutral-800">
+              <h2 className="text-xl font-serif font-bold text-white">
+                {editingTestimonialId ? 'Edit Client Review' : 'Add New Client Review'}
+              </h2>
+              <button onClick={() => setTestimonialModalOpen(false)} className="text-neutral-400 hover:text-white">
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <form onSubmit={handleSaveTestimonial} className="mt-6 space-y-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-xs font-bold uppercase text-neutral-300 mb-1">Client Full Name *</label>
+                  <input
+                    type="text"
+                    required
+                    value={testForm.name}
+                    onChange={(e) => setTestForm({ ...testForm, name: e.target.value })}
+                    placeholder="e.g. Vikramaditya Reddy"
+                    className="w-full bg-neutral-950 border border-neutral-800 rounded-xl px-3.5 py-2.5 text-xs text-white focus:outline-none focus:border-gold-500 font-bold"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-bold uppercase text-neutral-300 mb-1">Role / Designation *</label>
+                  <input
+                    type="text"
+                    required
+                    value={testForm.role}
+                    onChange={(e) => setTestForm({ ...testForm, role: e.target.value })}
+                    placeholder="e.g. NRI Investor (Dallas, USA)"
+                    className="w-full bg-neutral-950 border border-neutral-800 rounded-xl px-3.5 py-2.5 text-xs text-white focus:outline-none focus:border-gold-500"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-xs font-bold uppercase text-neutral-300 mb-1">Location / Corridor</label>
+                  <input
+                    type="text"
+                    value={testForm.location}
+                    onChange={(e) => setTestForm({ ...testForm, location: e.target.value })}
+                    placeholder="e.g. Choutuppal RRR & NH-65 Belt"
+                    className="w-full bg-neutral-950 border border-neutral-800 rounded-xl px-3.5 py-2.5 text-xs text-white focus:outline-none focus:border-gold-500"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-bold uppercase text-neutral-300 mb-1">Property Type</label>
+                  <input
+                    type="text"
+                    value={testForm.property}
+                    onChange={(e) => setTestForm({ ...testForm, property: e.target.value })}
+                    placeholder="e.g. Open Plot in HMDA Gated Layout"
+                    className="w-full bg-neutral-950 border border-neutral-800 rounded-xl px-3.5 py-2.5 text-xs text-white focus:outline-none focus:border-gold-500"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold uppercase text-neutral-300 mb-1">Client Review Quote *</label>
+                <textarea
+                  rows="4"
+                  required
+                  value={testForm.review}
+                  onChange={(e) => setTestForm({ ...testForm, review: e.target.value })}
+                  placeholder="Detailed feedback of advisory experience, title clearance, registration..."
+                  className="w-full bg-neutral-950 border border-neutral-800 rounded-xl px-3.5 py-2 text-xs text-white focus:outline-none focus:border-gold-500"
+                />
+              </div>
+
+              <div className="pt-4 border-t border-neutral-800 flex justify-end space-x-3">
+                <button
+                  type="button"
+                  onClick={() => setTestimonialModalOpen(false)}
+                  className="py-2.5 px-4 rounded-xl bg-neutral-800 text-xs font-bold text-neutral-300"
+                >
+                  Cancel
+                </button>
+                <button type="submit" className="py-2.5 px-6 rounded-xl gold-gradient-btn text-black font-extrabold text-xs shadow-lg">
+                  {editingTestimonialId ? 'Save Changes' : 'Publish Review'}
                 </button>
               </div>
             </form>

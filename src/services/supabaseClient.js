@@ -1,7 +1,7 @@
 import { createClient } from '@supabase/supabase-js';
 
-const supabaseUrl = import.meta.env.VITE_SUPABASE_URL || 'https://gidrbkijntosrjaapiua.supabase.co';
-const supabaseAnonKey = import.meta.env.VITE_SUPABASE_ANON_KEY || 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImdpZHJia2lqbnRvc3JqYWFwaXVhIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTQwNTM2OTAsImV4cCI6MjEwOTYyOTY5MH0.wyYe946PVln7a5F7HLbWqPhhAt_hkwCrcpT963EcXew';
+const supabaseUrl = (typeof import.meta !== 'undefined' && import.meta.env?.VITE_SUPABASE_URL) || 'https://gidrbkijntosrjaapiua.supabase.co';
+const supabaseAnonKey = (typeof import.meta !== 'undefined' && import.meta.env?.VITE_SUPABASE_ANON_KEY) || 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImdpZHJia2lqbnRvc3JqYWFwaXVhIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTQwNTM2OTAsImV4cCI6MjEwOTYyOTY5MH0.wyYe946PVln7a5F7HLbWqPhhAt_hkwCrcpT963EcXew';
 
 export const supabase = createClient(supabaseUrl, supabaseAnonKey, {
   auth: {
