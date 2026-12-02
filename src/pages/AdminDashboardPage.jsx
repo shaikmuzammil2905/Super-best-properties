@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { api } from '../services/api';
-import { uploadImage } from '../services/cloudinaryService';
+import { uploadImage } from '../services/uploadService';
 import {
   initialCategories,
   initialProperties,
@@ -2960,7 +2960,7 @@ export default function AdminDashboardPage() {
                     required
                     value={sliderForm.desktopImage}
                     onChange={(e) => setSliderForm({ ...sliderForm, desktopImage: e.target.value })}
-                    placeholder="/assets/hero-slide-1-plots.png or Cloudinary URL"
+                    placeholder="/assets/hero-slide-1-plots.png or /uploads/..."
                     className="flex-1 bg-neutral-950 border border-neutral-800 rounded-xl px-3.5 py-2.5 text-xs text-white font-mono focus:outline-none focus:border-gold-500"
                   />
                   <label className="py-2.5 px-3 rounded-xl bg-neutral-800 hover:bg-neutral-700 text-gold-400 font-bold text-xs cursor-pointer flex items-center space-x-1 shrink-0">
