@@ -1,5 +1,6 @@
 import React, { useEffect } from 'react';
 import { Routes, Route, useLocation } from 'react-router-dom';
+import { AssetsProvider } from './context/AssetsContext';
 import Header from './components/Header';
 import Footer from './components/Footer';
 import WhatsAppChatbot from './components/WhatsAppChatbot';
@@ -34,7 +35,8 @@ export default function App() {
   const isAdmin = location.pathname.startsWith('/admin');
 
   return (
-    <div className="min-h-screen flex flex-col bg-[#FAFAFA] text-[#171717]">
+    <AssetsProvider>
+      <div className="min-h-screen flex flex-col bg-[#FAFAFA] text-[#171717]">
       <ScrollToTop />
       
       {/* Hide public header on admin portal for clean security */}
@@ -68,7 +70,8 @@ export default function App() {
 
       {/* Floating WhatsApp Chatbot on all public pages */}
       {!isAdmin && <WhatsAppChatbot />}
-    </div>
+      </div>
+    </AssetsProvider>
   );
 }
 

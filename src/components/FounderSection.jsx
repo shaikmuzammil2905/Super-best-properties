@@ -1,7 +1,10 @@
 import React from 'react';
 import { Award, Briefcase, GraduationCap, CheckCircle2, Sparkles, TrendingUp } from 'lucide-react';
+import { useAssets } from '../context/AssetsContext';
 
 export default function FounderSection() {
+  const { getAssetUrl } = useAssets();
+  const founderImgUrl = getAssetUrl('founder_portrait', '/assets/founder.png');
   return (
     <section className="py-8 sm:py-10 bg-gradient-to-b from-[#050505] via-[#0D0D0D] to-[#050505] text-white relative overflow-hidden">
       {/* Decorative background elements */}
@@ -50,7 +53,7 @@ export default function FounderSection() {
                   </div>
 
                   <img
-                    src="/assets/founder.png"
+                    src={founderImgUrl}
                     alt="D. Suresh Baabu - Founder & CEO Super Best Properties"
                     className="w-full h-full object-cover object-top filter brightness-[1.02] contrast-[1.03]"
                   />

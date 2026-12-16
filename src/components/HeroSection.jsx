@@ -4,11 +4,16 @@ import { ArrowRight, ChevronLeft, ChevronRight, Sparkles, MessageCircle } from '
 import SearchBar from './SearchBar';
 import { api } from '../services/api';
 import { initialSliders } from '../data/mockData';
+import { useAssets } from '../context/AssetsContext';
 
 export default function HeroSection({ onSearch }) {
   const [currentSlide, setCurrentSlide] = useState(0);
   const [isPaused, setIsPaused] = useState(false);
   const [slides, setSlides] = useState(initialSliders);
+  const { getAsset, assetsVersion } = useAssets();
+
+  const websiteHeroOverride = getAsset('website_hero_primary', 'website');
+  const mobileHeroOverride = getAsset('mobile_hero_primary', 'mobile');
 
   useEffect(() => {
     let isMounted = true;
@@ -27,7 +32,7 @@ export default function HeroSection({ onSearch }) {
     }
     loadSliders();
     return () => { isMounted = false; };
-  }, []);
+  }, [assetsVersion]);
 
   // Automatic slide changer: switches every 4.5 seconds
   useEffect(() => {
@@ -74,34 +79,48 @@ export default function HeroSection({ onSearch }) {
         
         {/* Desktop Background Images with Butter-Smooth Cross-Fade */}
         <div className="hidden md:block absolute inset-0 overflow-hidden">
-          {slides.map((slide, index) => (
-            <div
-              key={slide.id || index}
-              className={`absolute inset-0 bg-cover bg-center transition-opacity duration-1000 ease-in-out ${
-                safeSlideIndex === index ? 'opacity-100 scale-100' : 'opacity-0 scale-105'
-              } transition-transform duration-[6000ms]`}
-              style={{ backgroundImage: `url('${slide.desktopImage || slide.imageUrl || '/assets/hero-slide-1-plots.png'}')` }}
-            >
-              {/* High Contrast Gradient Overlay on left - guarantees 100% clear text visibility across all slides */}
-              <div className="absolute inset-y-0 left-0 w-full lg:w-3/5 bg-gradient-to-r from-black/85 via-black/55 to-transparent"></div>
-            </div>
-          ))}
+          {slides.map((slide, index) => {
+            const slideDesktopImg =
+              index === 0 && websiteHeroOverride?.versionedUrl
+                ? websiteHeroOverride.versionedUrl
+                : (slide.desktopImage || slide.imageUrl || '/assets/hero-slide-1-plots.png');
+            const desktopPos = index === 0 && websiteHeroOverride?.cropPosition ? websiteHeroOverride.cropPosition : 'center';
+            return (
+              <div
+                key={slide.id || index}
+                className={`absolute inset-0 bg-cover transition-opacity duration-1000 ease-in-out ${
+                  safeSlideIndex === index ? 'opacity-100 scale-100' : 'opacity-0 scale-105'
+                } transition-transform duration-[6000ms]`}
+                style={{ backgroundImage: `url('${slideDesktopImg}')`, backgroundPosition: desktopPos }}
+              >
+                {/* High Contrast Gradient Overlay on left - guarantees 100% clear text visibility across all slides */}
+                <div className="absolute inset-y-0 left-0 w-full lg:w-3/5 bg-gradient-to-r from-black/85 via-black/55 to-transparent"></div>
+              </div>
+            );
+          })}
         </div>
 
         {/* Mobile Background Images with Enhanced Text Readability Scrim */}
         <div className="md:hidden absolute inset-0 overflow-hidden">
-          {slides.map((slide, index) => (
-            <div
-              key={`mob-${slide.id || index}`}
-              className={`absolute inset-0 bg-cover bg-center transition-opacity duration-1000 ease-in-out ${
-                safeSlideIndex === index ? 'opacity-100' : 'opacity-0'
-              }`}
-              style={{ backgroundImage: `url('${slide.mobileImage || slide.mobileImageUrl || slide.desktopImage || slide.imageUrl || '/assets/hero-slide-1-plots-mobile.png'}')` }}
-            >
+          {slides.map((slide, index) => {
+            const slideMobileImg =
+              index === 0 && mobileHeroOverride?.versionedUrl
+                ? mobileHeroOverride.versionedUrl
+                : (slide.mobileImage || slide.mobileImageUrl || slide.desktopImage || slide.imageUrl || '/assets/hero-slide-1-plots-mobile.png');
+            const mobilePos = index === 0 && mobileHeroOverride?.cropPosition ? mobileHeroOverride.cropPosition : 'center';
+            return (
+              <div
+                key={`mob-${slide.id || index}`}
+                className={`absolute inset-0 bg-cover transition-opacity duration-1000 ease-in-out ${
+                  safeSlideIndex === index ? 'opacity-100' : 'opacity-0'
+                }`}
+                style={{ backgroundImage: `url('${slideMobileImg}')`, backgroundPosition: mobilePos }}
+              >
               {/* Mobile Deep Gradient Overlay - Clear and Legible */}
               <div className="absolute inset-0 bg-gradient-to-b from-black/80 via-black/55 to-black/85"></div>
             </div>
-          ))}
+            );
+          })}
         </div>
 
         {/* Hero Content Overlay - Clean Typography with 100% High Readability */}

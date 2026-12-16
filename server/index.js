@@ -123,6 +123,7 @@ app.get('/api/admin/stats', (req, res) => {
   const sliders = db.sliders || [];
   const testimonials = db.testimonials || [];
   const enquiries = db.enquiries || [];
+  const siteAssets = db.siteAssets || [];
 
   const totalProperties = properties.length;
   const availableProperties = properties.filter(p => (p.status || '').toLowerCase() === 'available').length;
@@ -146,6 +147,8 @@ app.get('/api/admin/stats', (req, res) => {
     totalSliders: sliders.length,
     activeSliders,
     totalTestimonials: testimonials.length,
+    totalAssets: siteAssets.length,
+    activeAssets: siteAssets.filter(a => a.enabled !== false).length,
     totalEnquiries: enquiries.length,
     newLeadsCount,
     totalSections: 9,
@@ -617,6 +620,145 @@ app.put('/api/content', authMiddleware, async (req, res) => {
   logActivity(db, 'Updated Site Content', 'Homepage & Founder Sections Synced');
   await saveDatabase(db, ['siteContent', 'activity']);
   res.json(db.siteContent);
+});
+
+// ========================
+// CENTRALIZED SITE & MOBILE ASSETS ROUTES
+// ========================
+app.get('/api/assets/version', (req, res) => {
+  const db = getDatabase();
+  const assets = db.siteAssets || [];
+  const maxVersion = assets.reduce((acc, a) => Math.max(acc, Number(a.version) || 1), 1);
+  const latestUpdate = assets.reduce((latest, a) => {
+    const t = a.updatedAt ? new Date(a.updatedAt).getTime() : 0;
+    return t > latest ? t : latest;
+  }, 0);
+  res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
+  res.json({
+    version: maxVersion,
+    count: assets.length,
+    updatedAt: latestUpdate ? new Date(latestUpdate).toISOString() : new Date().toISOString()
+  });
+});
+
+app.get('/api/assets', (req, res) => {
+  const db = getDatabase();
+  let assets = [...(db.siteAssets || [])];
+  const { device, section, enabledOnly } = req.query;
+
+  if (device && device !== 'all') {
+    assets = assets.filter(a => a.deviceVisibility === device || a.deviceVisibility === 'both');
+  }
+  if (section && section !== 'all') {
+    assets = assets.filter(a => a.section === section);
+  }
+  if (enabledOnly === 'true') {
+    assets = assets.filter(a => a.enabled !== false);
+  }
+
+  assets.sort((a, b) => (a.displayPosition || 0) - (b.displayPosition || 0));
+  res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
+  res.json(assets);
+});
+
+app.post('/api/assets', authMiddleware, async (req, res) => {
+  const db = getDatabase();
+  if (!Array.isArray(db.siteAssets)) db.siteAssets = [];
+
+  const { assetKey, title, description, section, deviceVisibility, imageUrl, cropPosition, displayPosition, enabled } = req.body || {};
+  if (!imageUrl || !title) {
+    return res.status(400).json({ error: 'Asset title and imageUrl are required' });
+  }
+
+  const normalizedKey = (assetKey || title)
+    .toLowerCase()
+    .replace(/[^a-z0-9_]+/g, '_')
+    .replace(/(^_|_$)+/g, '');
+
+  const newAsset = {
+    id: `asset-${Date.now()}`,
+    assetKey: normalizedKey || `asset_${Date.now()}`,
+    title,
+    description: description || '',
+    section: section || 'Promotional Banners',
+    deviceVisibility: deviceVisibility || 'both',
+    imageUrl,
+    previousImageUrl: imageUrl,
+    cropPosition: cropPosition || 'center',
+    displayPosition: Number(displayPosition) || db.siteAssets.length + 1,
+    enabled: enabled !== false,
+    version: Date.now(),
+    updatedAt: new Date().toISOString()
+  };
+
+  db.siteAssets.push(newAsset);
+  logActivity(db, 'Added Image Asset', `${newAsset.title} (${newAsset.deviceVisibility})`);
+  await saveDatabase(db, ['siteAssets', 'activity']);
+  res.status(201).json(newAsset);
+});
+
+app.post('/api/assets/:id/restore', authMiddleware, async (req, res) => {
+  const db = getDatabase();
+  if (!Array.isArray(db.siteAssets)) db.siteAssets = [];
+  const idx = db.siteAssets.findIndex(a => a.id === req.params.id || a.assetKey === req.params.id);
+  if (idx === -1) return res.status(404).json({ error: 'Asset not found' });
+
+  const current = db.siteAssets[idx];
+  if (!current.previousImageUrl) {
+    return res.status(400).json({ error: 'No previous image available to restore' });
+  }
+
+  const swapped = {
+    ...current,
+    imageUrl: current.previousImageUrl,
+    previousImageUrl: current.imageUrl,
+    version: Date.now(),
+    updatedAt: new Date().toISOString()
+  };
+
+  db.siteAssets[idx] = swapped;
+  logActivity(db, 'Restored Previous Asset', swapped.title);
+  await saveDatabase(db, ['siteAssets', 'activity']);
+  res.json(swapped);
+});
+
+app.put('/api/assets/:id', authMiddleware, async (req, res) => {
+  const db = getDatabase();
+  if (!Array.isArray(db.siteAssets)) db.siteAssets = [];
+  const idx = db.siteAssets.findIndex(a => a.id === req.params.id || a.assetKey === req.params.id);
+  if (idx === -1) return res.status(404).json({ error: 'Asset not found' });
+
+  const existing = db.siteAssets[idx];
+  const incomingUrl = req.body.imageUrl;
+  const previousImageUrl = incomingUrl && incomingUrl !== existing.imageUrl
+    ? existing.imageUrl
+    : existing.previousImageUrl;
+
+  const updated = {
+    ...existing,
+    ...req.body,
+    id: existing.id,
+    assetKey: existing.assetKey,
+    previousImageUrl,
+    version: Date.now(),
+    updatedAt: new Date().toISOString()
+  };
+
+  db.siteAssets[idx] = updated;
+  logActivity(db, 'Updated Image Asset', `${updated.title} (${updated.deviceVisibility})`);
+  await saveDatabase(db, ['siteAssets', 'activity']);
+  res.json(updated);
+});
+
+app.delete('/api/assets/:id', authMiddleware, async (req, res) => {
+  const db = getDatabase();
+  const target = (db.siteAssets || []).find(a => a.id === req.params.id || a.assetKey === req.params.id);
+  if (!target) return res.status(404).json({ error: 'Asset not found' });
+
+  db.siteAssets = (db.siteAssets || []).filter(a => a.id !== target.id);
+  logActivity(db, 'Deleted Image Asset', target.title);
+  await saveDatabase(db, ['siteAssets', 'activity']);
+  res.json({ success: true, deletedId: target.id });
 });
 
 // ========================

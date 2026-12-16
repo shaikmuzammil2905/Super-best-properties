@@ -9,6 +9,7 @@ import ClientReviewsSection from '../components/ClientReviewsSection';
 import EnquiryModal from '../components/EnquiryModal';
 import { api } from '../services/api';
 import { initialProperties } from '../data/mockData';
+import { useAssets } from '../context/AssetsContext';
 import { 
   ArrowRight, 
   Sparkles, 
@@ -27,6 +28,8 @@ export default function HomePage() {
   const [loading, setLoading] = useState(true);
   const [quickEnquiryOpen, setQuickEnquiryOpen] = useState(false);
   const [selectedProperty, setSelectedProperty] = useState(null);
+  const { getAssetsBySection } = useAssets();
+  const promoBanners = getAssetsBySection('Promotional Banners');
 
   useEffect(() => {
     async function loadData() {
@@ -58,6 +61,46 @@ export default function HomePage() {
       
       {/* 1. Hero Section with Desktop (hero-desktop.png) and Bright Mobile (hero-mobile.png) */}
       <HeroSection />
+
+      {/* Dynamic Centralized Promotional Banners (Website / Mobile / Both) */}
+      {promoBanners.length > 0 && (
+        <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-8">
+          <div className="space-y-4">
+            {promoBanners.map(banner => {
+              const visClass =
+                banner.deviceVisibility === 'mobile'
+                  ? 'block md:hidden'
+                  : banner.deviceVisibility === 'website'
+                  ? 'hidden md:block'
+                  : 'block';
+              return (
+                <Link
+                  key={banner.id}
+                  to="/buy-a-property"
+                  className={`${visClass} relative rounded-3xl overflow-hidden border border-gold-500/30 shadow-xl group block`}
+                >
+                  <img
+                    src={banner.versionedUrl}
+                    alt={banner.title}
+                    className={`w-full h-44 sm:h-56 object-cover object-${banner.cropPosition || 'center'} group-hover:scale-[1.02] transition-transform duration-500`}
+                  />
+                  <div className="absolute inset-0 bg-gradient-to-r from-black/80 via-black/40 to-transparent flex items-center p-6 sm:p-10">
+                    <div className="max-w-xl">
+                      <span className="inline-block px-3 py-1 rounded-full bg-gold-500 text-black text-[10px] font-black uppercase tracking-wider mb-2">
+                        Featured Spotlight
+                      </span>
+                      <h3 className="text-xl sm:text-2xl font-serif font-bold text-white">{banner.title}</h3>
+                      {banner.description && (
+                        <p className="text-xs sm:text-sm text-gray-200 mt-1 line-clamp-2">{banner.description}</p>
+                      )}
+                    </div>
+                  </div>
+                </Link>
+              );
+            })}
+          </div>
+        </section>
+      )}
 
       {/* 2. Property Category Selection Section based on Reference Image 3 & Image copy 25 ("What are you looking for?") - Kept directly below hero section */}
       <CategoryGrid />

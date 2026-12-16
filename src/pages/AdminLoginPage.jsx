@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { api } from '../services/api';
+import { useAssets } from '../context/AssetsContext';
 import {
   Lock,
   User,
@@ -14,6 +15,9 @@ import {
 
 export default function AdminLoginPage() {
   const navigate = useNavigate();
+  const { getAssetUrl } = useAssets();
+  const brandLogoUrl = getAssetUrl('brand_logo', '/assets/logo.png');
+  const loginBgUrl = getAssetUrl('login_bg', '', 'both');
   // Form starts 100% EMPTY - No pre-fill, user fills in credentials manually
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
@@ -48,7 +52,13 @@ export default function AdminLoginPage() {
   return (
     <div className="min-h-screen bg-gradient-to-br from-neutral-950 via-neutral-900 to-neutral-950 flex items-center justify-center p-4 sm:p-6 lg:p-8 relative overflow-hidden">
 
-      {/* Background Subtle Ambient Glow */}
+      {/* Background Subtle Ambient Glow + Dynamic Login Background */}
+      {loginBgUrl && (
+        <div
+          className="absolute inset-0 bg-cover bg-center opacity-15 pointer-events-none"
+          style={{ backgroundImage: `url('${loginBgUrl}')` }}
+        ></div>
+      )}
       <div className="absolute top-1/4 -left-32 w-96 h-96 bg-gold-500/10 rounded-full blur-3xl pointer-events-none"></div>
       <div className="absolute bottom-1/4 -right-32 w-96 h-96 bg-amber-600/10 rounded-full blur-3xl pointer-events-none"></div>
 
@@ -58,7 +68,7 @@ export default function AdminLoginPage() {
         <div className="text-center mb-8">
           <Link to="/" className="inline-block group mb-4" aria-label="Super Best Properties Home">
             <img 
-              src="/assets/logo.png" 
+              src={brandLogoUrl} 
               alt="Super Best Properties Logo" 
               className="h-20 sm:h-24 w-auto max-w-[320px] sm:max-w-[360px] mx-auto object-contain transition-transform duration-300 group-hover:scale-105 filter drop-shadow-[0_4px_18px_rgba(212,160,23,0.4)]" 
             />

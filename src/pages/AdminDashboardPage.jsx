@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { api } from '../services/api';
 import { uploadImage } from '../services/uploadService';
+import AdminImageManager from '../components/AdminImageManager';
 import {
   initialCategories,
   initialProperties,
@@ -10,35 +11,36 @@ import {
   initialSliders,
   initialTestimonials,
   initialSettings,
-  initialSiteContent
+  initialSiteContent,
+  initialSiteAssets
 } from '../data/mockData';
-import { 
-  Building2, 
-  Layers, 
-  PhoneCall, 
-  Users, 
-  FileText, 
-  Image, 
-  Settings, 
-  ShieldCheck, 
-  LogOut, 
-  Plus, 
-  Trash2, 
-  Edit3, 
-  Search, 
-  ExternalLink, 
-  Upload, 
-  MessageCircle, 
-  Check, 
-  X, 
-  RefreshCw, 
-  TrendingUp, 
-  Sparkles, 
-  CheckCircle2, 
-  AlertCircle, 
-  Download, 
-  Copy, 
-  Database, 
+import {
+  Building2,
+  Layers,
+  PhoneCall,
+  Users,
+  FileText,
+  Image,
+  Settings,
+  ShieldCheck,
+  LogOut,
+  Plus,
+  Trash2,
+  Edit3,
+  Search,
+  ExternalLink,
+  Upload,
+  MessageCircle,
+  Check,
+  X,
+  RefreshCw,
+  TrendingUp,
+  Sparkles,
+  CheckCircle2,
+  AlertCircle,
+  Download,
+  Copy,
+  Database,
   MapPin,
   Award,
   Sliders as SlidersIcon,
@@ -61,7 +63,7 @@ export default function AdminDashboardPage() {
   const [token, setToken] = useState(localStorage.getItem('sbp_admin_token') || '');
   const [loading, setLoading] = useState(true);
   const [syncStatus, setSyncStatus] = useState('connected');
-  
+
   // Navigation tabs
   const [activeTab, setActiveTab] = useState('overview'); // 'overview' | 'buy-a-property' | 'sliders' | 'services' | 'testimonials' | 'enquiries' | 'content'
   const [buySubTab, setBuySubTab] = useState('all'); // 'all' | 'properties' | 'projects' | 'categories'
@@ -79,6 +81,7 @@ export default function AdminDashboardPage() {
   const [enquiries, setEnquiries] = useState([]);
   const [settings, setSettings] = useState(initialSettings);
   const [content, setContent] = useState(initialSiteContent);
+  const [siteAssets, setSiteAssets] = useState(initialSiteAssets);
   const [mediaList, setMediaList] = useState([]);
 
   // Search & Filter States
@@ -207,12 +210,13 @@ export default function AdminDashboardPage() {
         api.getEnquiries(token),
         api.getSettings(),
         api.getContent(),
-        api.getMediaLibrary()
+        api.getMediaLibrary(),
+        api.getAssets()
       ]);
 
       const [
         sRes, propsRes, catsRes, projsRes, srvsRes,
-        slidersRes, testRes, enqsRes, settRes, contRes, mediaRes
+        slidersRes, testRes, enqsRes, settRes, contRes, mediaRes, assetsRes
       ] = results;
 
       if (sRes.status === 'fulfilled' && sRes.value) {
@@ -247,6 +251,9 @@ export default function AdminDashboardPage() {
       }
       if (mediaRes.status === 'fulfilled' && Array.isArray(mediaRes.value)) {
         setMediaList(mediaRes.value);
+      }
+      if (assetsRes?.status === 'fulfilled' && Array.isArray(assetsRes.value) && assetsRes.value.length > 0) {
+        setSiteAssets(assetsRes.value);
       }
 
       setSyncStatus('connected');
@@ -320,8 +327,8 @@ export default function AdminDashboardPage() {
     const resolvedImages = Array.isArray(prop.images) && prop.images.length > 0
       ? prop.images.filter(Boolean)
       : (typeof prop.images === 'string' && prop.images.trim()
-          ? [prop.images.trim()]
-          : (prop.image ? [prop.image] : ['https://images.unsplash.com/photo-1545324418-cc1a3fa10c00?auto=format&fit=crop&w=1000&q=80']));
+        ? [prop.images.trim()]
+        : (prop.image ? [prop.image] : ['https://images.unsplash.com/photo-1545324418-cc1a3fa10c00?auto=format&fit=crop&w=1000&q=80']));
 
     setPropForm({
       title: prop.title || '',
@@ -821,10 +828,10 @@ export default function AdminDashboardPage() {
 
   // Filtered properties
   const filteredProperties = properties.filter(p => {
-    const matchesSearch = !propSearch || 
+    const matchesSearch = !propSearch ||
       (p.title && p.title.toLowerCase().includes(propSearch.toLowerCase())) ||
       (p.location && p.location.toLowerCase().includes(propSearch.toLowerCase()));
-    
+
     const matchesCat = propCategoryFilter === 'all' || p.categorySlug === propCategoryFilter;
     return matchesSearch && matchesCat;
   });
@@ -847,14 +854,13 @@ export default function AdminDashboardPage() {
 
   return (
     <div className="min-h-screen bg-neutral-950 text-neutral-100 flex flex-col font-sans">
-      
+
       {/* Toast Notification */}
       {toast && (
-        <div className={`fixed top-5 right-5 z-50 px-5 py-3 rounded-2xl shadow-2xl flex items-center space-x-3 text-sm font-bold border transition-all animate-fade-in ${
-          toast.type === 'error'
-            ? 'bg-red-950/95 border-red-500/80 text-red-200'
-            : 'bg-neutral-900/95 border-gold-400 text-gold-300'
-        }`}>
+        <div className={`fixed top-5 right-5 z-50 px-5 py-3 rounded-2xl shadow-2xl flex items-center space-x-3 text-sm font-bold border transition-all animate-fade-in ${toast.type === 'error'
+          ? 'bg-red-950/95 border-red-500/80 text-red-200'
+          : 'bg-neutral-900/95 border-gold-400 text-gold-300'
+          }`}>
           {toast.type === 'error' ? <AlertCircle className="w-5 h-5 text-red-400" /> : <CheckCircle2 className="w-5 h-5 text-gold-400" />}
           <span>{toast.message}</span>
         </div>
@@ -862,13 +868,13 @@ export default function AdminDashboardPage() {
 
       {/* TOP HEADER BAR */}
       <header className="h-16 bg-neutral-900/90 border-b border-neutral-800 sticky top-0 z-40 backdrop-blur-md flex items-center justify-between px-4 sm:px-6">
-        
+
         <div className="flex items-center space-x-3">
           <Link to="/" className="flex items-center space-x-2.5 group py-1" aria-label="Super Best Properties">
-            <img 
-              src="/assets/logo.png" 
-              alt="Super Best Properties Logo" 
-              className="h-10 sm:h-11 w-auto max-w-[220px] object-contain transition-transform duration-300 group-hover:scale-105" 
+            <img
+              src="/assets/logo.png"
+              alt="Super Best Properties Logo"
+              className="h-10 sm:h-11 w-auto max-w-[220px] object-contain transition-transform duration-300 group-hover:scale-105"
             />
           </Link>
           <div className="hidden sm:flex items-center space-x-2 pl-3 border-l border-neutral-800 text-xs">
@@ -883,10 +889,10 @@ export default function AdminDashboardPage() {
             <span>Database: Live Synced</span>
           </div>
 
-          <a 
-            href="/" 
-            target="_blank" 
-            rel="noopener noreferrer" 
+          <a
+            href="/"
+            target="_blank"
+            rel="noopener noreferrer"
             className="px-3.5 py-1.5 rounded-xl bg-neutral-800 hover:bg-neutral-700 text-neutral-200 text-xs font-bold flex items-center space-x-1.5 transition-all"
           >
             <span>Live Site</span>
@@ -907,14 +913,13 @@ export default function AdminDashboardPage() {
       {/* TOP PILL NAVIGATION BAR */}
       <div className="bg-neutral-900/70 border-b border-neutral-800 px-4 sm:px-6 py-3.5 overflow-x-auto scrollbar-none sticky top-16 z-30 backdrop-blur-md">
         <div className="flex items-center justify-start md:justify-center mx-auto space-x-2 min-w-max max-w-7xl">
-          
+
           <button
             onClick={() => setActiveTab('overview')}
-            className={`px-4 py-2 rounded-full text-xs font-bold flex items-center space-x-2 transition-all ${
-              activeTab === 'overview'
-                ? 'bg-gold-500 text-black shadow-lg shadow-gold-500/20'
-                : 'bg-neutral-900 hover:bg-neutral-800 text-neutral-300 border border-neutral-800'
-            }`}
+            className={`px-4 py-2 rounded-full text-xs font-bold flex items-center space-x-2 transition-all ${activeTab === 'overview'
+              ? 'bg-gold-500 text-black shadow-lg shadow-gold-500/20'
+              : 'bg-neutral-900 hover:bg-neutral-800 text-neutral-300 border border-neutral-800'
+              }`}
           >
             <Sparkles className="w-3.5 h-3.5" />
             <span>Overview</span>
@@ -922,11 +927,10 @@ export default function AdminDashboardPage() {
 
           <button
             onClick={() => { setActiveTab('buy-a-property'); setBuySubTab('all'); }}
-            className={`px-4 py-2 rounded-full text-xs font-bold flex items-center space-x-2 transition-all ${
-              activeTab === 'buy-a-property'
-                ? 'bg-gold-500 text-black shadow-lg shadow-gold-500/20'
-                : 'bg-neutral-900 hover:bg-neutral-800 text-neutral-300 border border-neutral-800'
-            }`}
+            className={`px-4 py-2 rounded-full text-xs font-bold flex items-center space-x-2 transition-all ${activeTab === 'buy-a-property'
+              ? 'bg-gold-500 text-black shadow-lg shadow-gold-500/20'
+              : 'bg-neutral-900 hover:bg-neutral-800 text-neutral-300 border border-neutral-800'
+              }`}
           >
             <Building2 className="w-3.5 h-3.5" />
             <span>Properties ({properties.length})</span>
@@ -934,23 +938,32 @@ export default function AdminDashboardPage() {
 
           <button
             onClick={() => setActiveTab('sliders')}
-            className={`px-4 py-2 rounded-full text-xs font-bold flex items-center space-x-2 transition-all ${
-              activeTab === 'sliders'
-                ? 'bg-gold-500 text-black shadow-lg shadow-gold-500/20'
-                : 'bg-neutral-900 hover:bg-neutral-800 text-neutral-300 border border-neutral-800'
-            }`}
+            className={`px-4 py-2 rounded-full text-xs font-bold flex items-center space-x-2 transition-all ${activeTab === 'sliders'
+              ? 'bg-gold-500 text-black shadow-lg shadow-gold-500/20'
+              : 'bg-neutral-900 hover:bg-neutral-800 text-neutral-300 border border-neutral-800'
+              }`}
           >
             <SlidersIcon className="w-3.5 h-3.5" />
             <span>Hero Sliders ({sliders.length})</span>
           </button>
 
           <button
+            onClick={() => setActiveTab('images')}
+            className={`px-4 py-2 rounded-full text-xs font-bold flex items-center space-x-2 transition-all ${activeTab === 'images'
+              ? 'bg-gold-500 text-black shadow-lg shadow-gold-500/20'
+              : 'bg-neutral-900 hover:bg-neutral-800 text-neutral-300 border border-neutral-800'
+              }`}
+          >
+            <Image className="w-3.5 h-3.5" />
+            <span>App & Website Images ({siteAssets.length})</span>
+          </button>
+
+          <button
             onClick={() => setActiveTab('services')}
-            className={`px-4 py-2 rounded-full text-xs font-bold flex items-center space-x-2 transition-all ${
-              activeTab === 'services'
-                ? 'bg-gold-500 text-black shadow-lg shadow-gold-500/20'
-                : 'bg-neutral-900 hover:bg-neutral-800 text-neutral-300 border border-neutral-800'
-            }`}
+            className={`px-4 py-2 rounded-full text-xs font-bold flex items-center space-x-2 transition-all ${activeTab === 'services'
+              ? 'bg-gold-500 text-black shadow-lg shadow-gold-500/20'
+              : 'bg-neutral-900 hover:bg-neutral-800 text-neutral-300 border border-neutral-800'
+              }`}
           >
             <Award className="w-3.5 h-3.5" />
             <span>Services ({services.length})</span>
@@ -958,11 +971,10 @@ export default function AdminDashboardPage() {
 
           <button
             onClick={() => setActiveTab('testimonials')}
-            className={`px-4 py-2 rounded-full text-xs font-bold flex items-center space-x-2 transition-all ${
-              activeTab === 'testimonials'
-                ? 'bg-gold-500 text-black shadow-lg shadow-gold-500/20'
-                : 'bg-neutral-900 hover:bg-neutral-800 text-neutral-300 border border-neutral-800'
-            }`}
+            className={`px-4 py-2 rounded-full text-xs font-bold flex items-center space-x-2 transition-all ${activeTab === 'testimonials'
+              ? 'bg-gold-500 text-black shadow-lg shadow-gold-500/20'
+              : 'bg-neutral-900 hover:bg-neutral-800 text-neutral-300 border border-neutral-800'
+              }`}
           >
             <Star className="w-3.5 h-3.5 text-gold-400" />
             <span>Client Reviews ({testimonials.length})</span>
@@ -970,11 +982,10 @@ export default function AdminDashboardPage() {
 
           <button
             onClick={() => setActiveTab('enquiries')}
-            className={`px-4 py-2 rounded-full text-xs font-bold flex items-center space-x-2 transition-all ${
-              activeTab === 'enquiries'
-                ? 'bg-gold-500 text-black shadow-lg shadow-gold-500/20'
-                : 'bg-neutral-900 hover:bg-neutral-800 text-neutral-300 border border-neutral-800'
-            }`}
+            className={`px-4 py-2 rounded-full text-xs font-bold flex items-center space-x-2 transition-all ${activeTab === 'enquiries'
+              ? 'bg-gold-500 text-black shadow-lg shadow-gold-500/20'
+              : 'bg-neutral-900 hover:bg-neutral-800 text-neutral-300 border border-neutral-800'
+              }`}
           >
             <MessageCircle className="w-3.5 h-3.5" />
             <span>Leads ({enquiries.length})</span>
@@ -982,11 +993,10 @@ export default function AdminDashboardPage() {
 
           <button
             onClick={() => setActiveTab('content')}
-            className={`px-4 py-2 rounded-full text-xs font-bold flex items-center space-x-2 transition-all ${
-              activeTab === 'content'
-                ? 'bg-gold-500 text-black shadow-lg shadow-gold-500/20'
-                : 'bg-neutral-900 hover:bg-neutral-800 text-neutral-300 border border-neutral-800'
-            }`}
+            className={`px-4 py-2 rounded-full text-xs font-bold flex items-center space-x-2 transition-all ${activeTab === 'content'
+              ? 'bg-gold-500 text-black shadow-lg shadow-gold-500/20'
+              : 'bg-neutral-900 hover:bg-neutral-800 text-neutral-300 border border-neutral-800'
+              }`}
           >
             <Settings className="w-3.5 h-3.5" />
             <span>Website CMS</span>
@@ -997,13 +1007,13 @@ export default function AdminDashboardPage() {
 
       {/* MAIN CONTENT AREA */}
       <main className="flex-1 p-4 sm:p-6 lg:p-8 max-w-7xl mx-auto w-full">
-        
+
         {/* ========================================================= */}
         {/* TAB 1: OVERVIEW */}
         {/* ========================================================= */}
         {activeTab === 'overview' && (
           <div className="space-y-8 animate-fade-in">
-            
+
             {/* Overview Header */}
             <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
               <div>
@@ -1035,8 +1045,8 @@ export default function AdminDashboardPage() {
 
             {/* Metrics Grid */}
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-              
-              <div 
+
+              <div
                 onClick={() => { setActiveTab('buy-a-property'); setBuySubTab('properties'); }}
                 className="bg-neutral-900 border border-neutral-800 hover:border-gold-500/50 rounded-2xl p-5 transition-all cursor-pointer group shadow-lg"
               >
@@ -1052,7 +1062,7 @@ export default function AdminDashboardPage() {
                 </div>
               </div>
 
-              <div 
+              <div
                 onClick={() => { setActiveTab('buy-a-property'); setBuySubTab('projects'); }}
                 className="bg-neutral-900 border border-neutral-800 hover:border-gold-500/50 rounded-2xl p-5 transition-all cursor-pointer group shadow-lg"
               >
@@ -1064,7 +1074,7 @@ export default function AdminDashboardPage() {
                 <p className="mt-1 text-xs text-neutral-400">Mega Integrated Townships</p>
               </div>
 
-              <div 
+              <div
                 onClick={() => setActiveTab('sliders')}
                 className="bg-neutral-900 border border-neutral-800 hover:border-gold-500/50 rounded-2xl p-5 transition-all cursor-pointer group shadow-lg"
               >
@@ -1076,7 +1086,7 @@ export default function AdminDashboardPage() {
                 <p className="mt-1 text-xs text-emerald-400 font-bold">{activeSlidersCount} Active on Homepage</p>
               </div>
 
-              <div 
+              <div
                 onClick={() => setActiveTab('enquiries')}
                 className="bg-neutral-900 border border-neutral-800 hover:border-gold-500/50 rounded-2xl p-5 transition-all cursor-pointer group shadow-lg"
               >
@@ -1092,8 +1102,8 @@ export default function AdminDashboardPage() {
 
             {/* Second Row Metrics: Categories, Services, Reviews, Live Status */}
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-              
-              <div 
+
+              <div
                 onClick={() => { setActiveTab('buy-a-property'); setBuySubTab('categories'); }}
                 className="bg-neutral-900/70 border border-neutral-800 hover:border-neutral-700 rounded-2xl p-4 transition-all cursor-pointer"
               >
@@ -1105,7 +1115,7 @@ export default function AdminDashboardPage() {
                 <p className="text-[11px] text-neutral-500">HMDA, DTCP, Villas, Flats</p>
               </div>
 
-              <div 
+              <div
                 onClick={() => setActiveTab('services')}
                 className="bg-neutral-900/70 border border-neutral-800 hover:border-neutral-700 rounded-2xl p-4 transition-all cursor-pointer"
               >
@@ -1117,7 +1127,7 @@ export default function AdminDashboardPage() {
                 <p className="text-[11px] text-neutral-500">Including NRI & Venture Marketing</p>
               </div>
 
-              <div 
+              <div
                 onClick={() => setActiveTab('testimonials')}
                 className="bg-neutral-900/70 border border-neutral-800 hover:border-neutral-700 rounded-2xl p-4 transition-all cursor-pointer"
               >
@@ -1145,7 +1155,7 @@ export default function AdminDashboardPage() {
 
             {/* Quick Actions & Recent Items Preview */}
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-              
+
               {/* Recent Properties Preview */}
               <div className="p-6 rounded-3xl bg-neutral-900 border border-neutral-800 space-y-4">
                 <div className="flex items-center justify-between">
@@ -1153,7 +1163,7 @@ export default function AdminDashboardPage() {
                     <Building2 className="w-5 h-5 text-gold-400" />
                     <span>Featured Catalog Properties</span>
                   </h3>
-                  <button 
+                  <button
                     onClick={() => { setActiveTab('buy-a-property'); setBuySubTab('properties'); }}
                     className="text-xs font-bold text-gold-400 hover:underline"
                   >
@@ -1165,9 +1175,9 @@ export default function AdminDashboardPage() {
                   {properties.slice(0, 4).map(p => (
                     <div key={p.id} className="flex items-center justify-between p-3 rounded-2xl bg-neutral-950/80 border border-neutral-800">
                       <div className="flex items-center space-x-3 min-w-0">
-                        <img 
-                          src={Array.isArray(p.images) ? p.images[0] : (p.image || '/assets/logo.png')} 
-                          alt="" 
+                        <img
+                          src={Array.isArray(p.images) ? p.images[0] : (p.image || '/assets/logo.png')}
+                          alt=""
                           className="w-12 h-12 rounded-xl object-cover shrink-0 bg-neutral-800"
                         />
                         <div className="min-w-0">
@@ -1177,9 +1187,8 @@ export default function AdminDashboardPage() {
                       </div>
                       <div className="text-right shrink-0 pl-3">
                         <span className="text-xs font-bold text-gold-400 block">{p.price}</span>
-                        <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
-                          (p.status || '').toLowerCase() === 'available' ? 'bg-emerald-950 text-emerald-400' : 'bg-neutral-800 text-neutral-400'
-                        }`}>
+                        <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${(p.status || '').toLowerCase() === 'available' ? 'bg-emerald-950 text-emerald-400' : 'bg-neutral-800 text-neutral-400'
+                          }`}>
                           {p.status || 'Available'}
                         </span>
                       </div>
@@ -1195,7 +1204,7 @@ export default function AdminDashboardPage() {
                     <MessageCircle className="w-5 h-5 text-green-400" />
                     <span>Recent Customer Leads</span>
                   </h3>
-                  <button 
+                  <button
                     onClick={() => setActiveTab('enquiries')}
                     className="text-xs font-bold text-gold-400 hover:underline"
                   >
@@ -1236,7 +1245,7 @@ export default function AdminDashboardPage() {
         {/* ========================================================= */}
         {activeTab === 'buy-a-property' && (
           <div className="space-y-6 animate-fade-in">
-            
+
             {/* Header with Sub-tabs */}
             <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
               <div>
@@ -1277,25 +1286,22 @@ export default function AdminDashboardPage() {
             <div className="flex items-center space-x-2 border-b border-neutral-800 pb-3">
               <button
                 onClick={() => setBuySubTab('all')}
-                className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all ${
-                  buySubTab === 'all' ? 'bg-gold-500 text-black' : 'bg-neutral-900 text-neutral-400 hover:text-white'
-                }`}
+                className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all ${buySubTab === 'all' ? 'bg-gold-500 text-black' : 'bg-neutral-900 text-neutral-400 hover:text-white'
+                  }`}
               >
                 All Listings ({properties.length})
               </button>
               <button
                 onClick={() => setBuySubTab('projects')}
-                className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all ${
-                  buySubTab === 'projects' ? 'bg-gold-500 text-black' : 'bg-neutral-900 text-neutral-400 hover:text-white'
-                }`}
+                className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all ${buySubTab === 'projects' ? 'bg-gold-500 text-black' : 'bg-neutral-900 text-neutral-400 hover:text-white'
+                  }`}
               >
                 Projects ({projects.length})
               </button>
               <button
                 onClick={() => setBuySubTab('categories')}
-                className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all ${
-                  buySubTab === 'categories' ? 'bg-gold-500 text-black' : 'bg-neutral-900 text-neutral-400 hover:text-white'
-                }`}
+                className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all ${buySubTab === 'categories' ? 'bg-gold-500 text-black' : 'bg-neutral-900 text-neutral-400 hover:text-white'
+                  }`}
               >
                 Categories ({categories.length})
               </button>
@@ -1338,15 +1344,15 @@ export default function AdminDashboardPage() {
             {(buySubTab === 'all' || buySubTab === 'properties') && (
               <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
                 {filteredProperties.map(prop => (
-                  <div 
+                  <div
                     key={prop.id}
                     className="bg-neutral-900 border border-neutral-800 hover:border-gold-500/50 rounded-3xl overflow-hidden transition-all duration-300 flex flex-col justify-between group shadow-xl"
                   >
                     <div>
                       {/* Property Image & Status Badges */}
                       <div className="relative h-48 bg-neutral-800 overflow-hidden">
-                        <img 
-                          src={Array.isArray(prop.images) ? prop.images[0] : (prop.image || '/assets/logo.png')} 
+                        <img
+                          src={Array.isArray(prop.images) ? prop.images[0] : (prop.image || '/assets/logo.png')}
                           alt={prop.title}
                           className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
                         />
@@ -1363,11 +1369,10 @@ export default function AdminDashboardPage() {
                         <div className="absolute top-3 right-3">
                           <button
                             onClick={() => handleTogglePropertyStatus(prop)}
-                            className={`px-3 py-1 rounded-full text-[10px] font-extrabold uppercase shadow transition-all ${
-                              (prop.status || '').toLowerCase() === 'available'
-                                ? 'bg-emerald-600 hover:bg-emerald-700 text-white'
-                                : 'bg-neutral-800 hover:bg-neutral-700 text-neutral-300'
-                            }`}
+                            className={`px-3 py-1 rounded-full text-[10px] font-extrabold uppercase shadow transition-all ${(prop.status || '').toLowerCase() === 'available'
+                              ? 'bg-emerald-600 hover:bg-emerald-700 text-white'
+                              : 'bg-neutral-800 hover:bg-neutral-700 text-neutral-300'
+                              }`}
                           >
                             {prop.status || 'Available'}
                           </button>
@@ -1426,14 +1431,14 @@ export default function AdminDashboardPage() {
             {buySubTab === 'projects' && (
               <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
                 {projects.map(proj => (
-                  <div 
+                  <div
                     key={proj.id}
                     className="bg-neutral-900 border border-neutral-800 hover:border-gold-500/50 rounded-3xl overflow-hidden transition-all duration-300 flex flex-col justify-between group shadow-xl"
                   >
                     <div>
                       <div className="relative h-44 bg-neutral-800 overflow-hidden">
-                        <img 
-                          src={proj.image || '/assets/logo.png'} 
+                        <img
+                          src={proj.image || '/assets/logo.png'}
                           alt={proj.name}
                           className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
                         />
@@ -1514,7 +1519,7 @@ export default function AdminDashboardPage() {
         {/* ========================================================= */}
         {activeTab === 'sliders' && (
           <div className="space-y-6 animate-fade-in">
-            
+
             <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
               <div>
                 <h1 className="text-2xl sm:text-3xl font-serif font-black text-white flex items-center space-x-3">
@@ -1540,17 +1545,16 @@ export default function AdminDashboardPage() {
             {/* Sliders Grid */}
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
               {sliders.map((slide, index) => (
-                <div 
+                <div
                   key={slide.id}
-                  className={`bg-neutral-900 border rounded-3xl overflow-hidden transition-all duration-300 flex flex-col justify-between shadow-xl ${
-                    slide.active !== false ? 'border-neutral-800 hover:border-gold-500/60' : 'border-neutral-800/40 opacity-70'
-                  }`}
+                  className={`bg-neutral-900 border rounded-3xl overflow-hidden transition-all duration-300 flex flex-col justify-between shadow-xl ${slide.active !== false ? 'border-neutral-800 hover:border-gold-500/60' : 'border-neutral-800/40 opacity-70'
+                    }`}
                 >
                   <div>
                     {/* Visual Slide Header */}
                     <div className="relative h-48 bg-neutral-950 overflow-hidden group">
-                      <img 
-                        src={slide.desktopImage || slide.image} 
+                      <img
+                        src={slide.desktopImage || slide.image}
                         alt={slide.title}
                         className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
                       />
@@ -1569,11 +1573,10 @@ export default function AdminDashboardPage() {
                       <div className="absolute top-3 right-3 flex items-center space-x-1">
                         <button
                           onClick={() => handleToggleSliderActive(slide)}
-                          className={`px-3 py-1 rounded-full text-[10px] font-extrabold uppercase shadow transition-all flex items-center space-x-1 ${
-                            slide.active !== false
-                              ? 'bg-emerald-600 hover:bg-emerald-700 text-white'
-                              : 'bg-neutral-800 hover:bg-neutral-700 text-neutral-400'
-                          }`}
+                          className={`px-3 py-1 rounded-full text-[10px] font-extrabold uppercase shadow transition-all flex items-center space-x-1 ${slide.active !== false
+                            ? 'bg-emerald-600 hover:bg-emerald-700 text-white'
+                            : 'bg-neutral-800 hover:bg-neutral-700 text-neutral-400'
+                            }`}
                         >
                           {slide.active !== false ? <Eye className="w-3 h-3" /> : <EyeOff className="w-3 h-3" />}
                           <span>{slide.active !== false ? 'Active' : 'Inactive'}</span>
@@ -1616,9 +1619,8 @@ export default function AdminDashboardPage() {
                       <button
                         onClick={() => handleMoveSlider(index, 'up')}
                         disabled={index === 0}
-                        className={`p-2 rounded-xl text-xs font-bold transition-all ${
-                          index === 0 ? 'text-neutral-600 cursor-not-allowed' : 'bg-neutral-800 hover:bg-neutral-700 text-neutral-200'
-                        }`}
+                        className={`p-2 rounded-xl text-xs font-bold transition-all ${index === 0 ? 'text-neutral-600 cursor-not-allowed' : 'bg-neutral-800 hover:bg-neutral-700 text-neutral-200'
+                          }`}
                         title="Move Up"
                       >
                         <ArrowUp className="w-3.5 h-3.5" />
@@ -1626,9 +1628,8 @@ export default function AdminDashboardPage() {
                       <button
                         onClick={() => handleMoveSlider(index, 'down')}
                         disabled={index === sliders.length - 1}
-                        className={`p-2 rounded-xl text-xs font-bold transition-all ${
-                          index === sliders.length - 1 ? 'text-neutral-600 cursor-not-allowed' : 'bg-neutral-800 hover:bg-neutral-700 text-neutral-200'
-                        }`}
+                        className={`p-2 rounded-xl text-xs font-bold transition-all ${index === sliders.length - 1 ? 'text-neutral-600 cursor-not-allowed' : 'bg-neutral-800 hover:bg-neutral-700 text-neutral-200'
+                          }`}
                         title="Move Down"
                       >
                         <ArrowDown className="w-3.5 h-3.5" />
@@ -1662,11 +1663,23 @@ export default function AdminDashboardPage() {
         )}
 
         {/* ========================================================= */}
+        {/* TAB 3B: APP & WEBSITE IMAGE MANAGEMENT */}
+        {/* ========================================================= */}
+        {activeTab === 'images' && (
+          <AdminImageManager
+            assets={siteAssets}
+            token={token}
+            onRefresh={loadAllData}
+            showToast={showToast}
+          />
+        )}
+
+        {/* ========================================================= */}
         {/* TAB 4: ADVISORY SERVICES */}
         {/* ========================================================= */}
         {activeTab === 'services' && (
           <div className="space-y-6 animate-fade-in">
-            
+
             <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
               <div>
                 <h1 className="text-2xl sm:text-3xl font-serif font-black text-white">
@@ -1688,15 +1701,15 @@ export default function AdminDashboardPage() {
 
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
               {services.map((srv, idx) => (
-                <div 
+                <div
                   key={srv.id}
                   className="bg-neutral-900 border border-neutral-800 hover:border-gold-500/50 rounded-3xl p-6 transition-all duration-300 flex flex-col justify-between shadow-xl"
                 >
                   <div>
                     <div className="h-40 rounded-2xl overflow-hidden bg-neutral-950 border border-neutral-800 mb-4 relative">
-                      <img 
-                        src={srv.image || '/images/services/service-1-residential.png'} 
-                        alt={srv.title} 
+                      <img
+                        src={srv.image || '/images/services/service-1-residential.png'}
+                        alt={srv.title}
                         className="w-full h-full object-cover"
                         onError={(e) => { e.currentTarget.src = '/images/services/service-1-residential.png'; }}
                       />
@@ -1754,7 +1767,7 @@ export default function AdminDashboardPage() {
         {/* ========================================================= */}
         {activeTab === 'testimonials' && (
           <div className="space-y-6 animate-fade-in">
-            
+
             <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
               <div>
                 <h1 className="text-2xl sm:text-3xl font-serif font-black text-white flex items-center space-x-3">
@@ -1779,7 +1792,7 @@ export default function AdminDashboardPage() {
 
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
               {testimonials.map(t => (
-                <div 
+                <div
                   key={t.id}
                   className="bg-neutral-900 border border-neutral-800 hover:border-gold-500/50 rounded-3xl p-6 transition-all duration-300 flex flex-col justify-between shadow-xl"
                 >
@@ -1840,7 +1853,7 @@ export default function AdminDashboardPage() {
         {/* ========================================================= */}
         {activeTab === 'enquiries' && (
           <div className="space-y-6 animate-fade-in">
-            
+
             <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
               <div>
                 <h1 className="text-2xl sm:text-3xl font-serif font-black text-white">
@@ -1972,7 +1985,7 @@ export default function AdminDashboardPage() {
         {/* ========================================================= */}
         {activeTab === 'content' && (
           <div className="space-y-6 animate-fade-in max-w-5xl">
-            
+
             <div>
               <h1 className="text-2xl sm:text-3xl font-serif font-black text-white">
                 Website Content Management System (CMS)
@@ -1986,41 +1999,36 @@ export default function AdminDashboardPage() {
             <div className="flex flex-wrap gap-2 border-b border-neutral-800 pb-3">
               <button
                 onClick={() => setContentSubTab('homepage')}
-                className={`px-4 py-2 rounded-xl text-xs font-bold transition-all ${
-                  contentSubTab === 'homepage' ? 'bg-gold-500 text-black' : 'bg-neutral-900 text-neutral-300 hover:bg-neutral-800'
-                }`}
+                className={`px-4 py-2 rounded-xl text-xs font-bold transition-all ${contentSubTab === 'homepage' ? 'bg-gold-500 text-black' : 'bg-neutral-900 text-neutral-300 hover:bg-neutral-800'
+                  }`}
               >
                 Homepage Hero & Counters
               </button>
               <button
                 onClick={() => setContentSubTab('about')}
-                className={`px-4 py-2 rounded-xl text-xs font-bold transition-all ${
-                  contentSubTab === 'about' ? 'bg-gold-500 text-black' : 'bg-neutral-900 text-neutral-300 hover:bg-neutral-800'
-                }`}
+                className={`px-4 py-2 rounded-xl text-xs font-bold transition-all ${contentSubTab === 'about' ? 'bg-gold-500 text-black' : 'bg-neutral-900 text-neutral-300 hover:bg-neutral-800'
+                  }`}
               >
                 Founder & CEO & About Us
               </button>
               <button
                 onClick={() => setContentSubTab('contact')}
-                className={`px-4 py-2 rounded-xl text-xs font-bold transition-all ${
-                  contentSubTab === 'contact' ? 'bg-gold-500 text-black' : 'bg-neutral-900 text-neutral-300 hover:bg-neutral-800'
-                }`}
+                className={`px-4 py-2 rounded-xl text-xs font-bold transition-all ${contentSubTab === 'contact' ? 'bg-gold-500 text-black' : 'bg-neutral-900 text-neutral-300 hover:bg-neutral-800'
+                  }`}
               >
                 Contact & Social URLs
               </button>
               <button
                 onClick={() => setContentSubTab('footer')}
-                className={`px-4 py-2 rounded-xl text-xs font-bold transition-all ${
-                  contentSubTab === 'footer' ? 'bg-gold-500 text-black' : 'bg-neutral-900 text-neutral-300 hover:bg-neutral-800'
-                }`}
+                className={`px-4 py-2 rounded-xl text-xs font-bold transition-all ${contentSubTab === 'footer' ? 'bg-gold-500 text-black' : 'bg-neutral-900 text-neutral-300 hover:bg-neutral-800'
+                  }`}
               >
                 Footer & Legal
               </button>
               <button
                 onClick={() => setContentSubTab('seo')}
-                className={`px-4 py-2 rounded-xl text-xs font-bold transition-all ${
-                  contentSubTab === 'seo' ? 'bg-gold-500 text-black' : 'bg-neutral-900 text-neutral-300 hover:bg-neutral-800'
-                }`}
+                className={`px-4 py-2 rounded-xl text-xs font-bold transition-all ${contentSubTab === 'seo' ? 'bg-gold-500 text-black' : 'bg-neutral-900 text-neutral-300 hover:bg-neutral-800'
+                  }`}
               >
                 SEO & Meta Tags
               </button>
@@ -2030,7 +2038,7 @@ export default function AdminDashboardPage() {
             {contentSubTab === 'homepage' && content && (
               <form onSubmit={handleSaveSiteContent} className="p-7 rounded-3xl bg-neutral-900 border border-neutral-800 space-y-6">
                 <h3 className="font-serif font-bold text-lg text-white">Homepage Hero & Statistics Counters</h3>
-                
+
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div>
                     <label className="block text-xs font-bold uppercase text-neutral-400 mb-1">Hero Badge Text</label>
@@ -2222,7 +2230,7 @@ export default function AdminDashboardPage() {
             {contentSubTab === 'contact' && settings && (
               <form onSubmit={handleSaveSettings} className="p-7 rounded-3xl bg-neutral-900 border border-neutral-800 space-y-6">
                 <h3 className="font-serif font-bold text-lg text-white">Official Contact Coordinates & Social Handles</h3>
-                
+
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                   <div>
                     <label className="block text-xs font-bold uppercase text-neutral-400 mb-1">Official Calling Phone</label>
@@ -2329,7 +2337,7 @@ export default function AdminDashboardPage() {
             {contentSubTab === 'footer' && settings && (
               <form onSubmit={handleSaveSettings} className="p-7 rounded-3xl bg-neutral-900 border border-neutral-800 space-y-6">
                 <h3 className="font-serif font-bold text-lg text-white">Footer Taglines & Legal Disclaimers</h3>
-                
+
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div>
                     <label className="block text-xs font-bold uppercase text-neutral-400 mb-1">Company Tagline</label>
@@ -2373,7 +2381,7 @@ export default function AdminDashboardPage() {
             {contentSubTab === 'seo' && settings && (
               <form onSubmit={handleSaveSettings} className="p-7 rounded-3xl bg-neutral-900 border border-neutral-800 space-y-6">
                 <h3 className="font-serif font-bold text-lg text-white">Search Engine Optimization (SEO)</h3>
-                
+
                 <div>
                   <label className="block text-xs font-bold uppercase text-neutral-400 mb-1">Default Meta Title</label>
                   <input
@@ -2981,13 +2989,28 @@ export default function AdminDashboardPage() {
 
               <div>
                 <label className="block text-xs font-bold uppercase text-neutral-300 mb-1">Mobile Optimized Image (Optional)</label>
-                <input
-                  type="text"
-                  value={sliderForm.mobileImage}
-                  onChange={(e) => setSliderForm({ ...sliderForm, mobileImage: e.target.value })}
-                  placeholder="Leave empty to use desktop image"
-                  className="w-full bg-neutral-950 border border-neutral-800 rounded-xl px-3.5 py-2.5 text-xs text-white font-mono focus:outline-none focus:border-gold-500"
-                />
+                <div className="flex gap-2">
+                  <input
+                    type="text"
+                    value={sliderForm.mobileImage}
+                    onChange={(e) => setSliderForm({ ...sliderForm, mobileImage: e.target.value })}
+                    placeholder="Leave empty to use desktop image"
+                    className="flex-1 bg-neutral-950 border border-neutral-800 rounded-xl px-3.5 py-2.5 text-xs text-white font-mono focus:outline-none focus:border-gold-500"
+                  />
+                  <label className="py-2.5 px-3 rounded-xl bg-neutral-800 hover:bg-neutral-700 text-gold-400 font-bold text-xs cursor-pointer flex items-center space-x-1 shrink-0">
+                    <Upload className="w-3.5 h-3.5" />
+                    <span>Upload</span>
+                    <input
+                      type="file"
+                      accept="image/*"
+                      className="hidden"
+                      onChange={(e) => {
+                        const file = e.target.files?.[0];
+                        if (file) handleFileUpload(file, (url) => setSliderForm({ ...sliderForm, mobileImage: url }));
+                      }}
+                    />
+                  </label>
+                </div>
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">

@@ -6,8 +6,27 @@ import {
   initialSliders,
   initialTestimonials,
   initialSettings,
-  initialSiteContent
+  initialSiteContent,
+  initialSiteAssets
 } from '../data/mockData.js';
+
+export function getVersionedAssetUrl(url, version) {
+  if (!url) return '';
+  if (url.startsWith('data:') || url.startsWith('blob:')) return url;
+  if (!version) return url;
+  const separator = url.includes('?') ? '&' : '?';
+  return `${url}${separator}v=${encodeURIComponent(version)}`;
+}
+
+function notifyAssetsSync() {
+  try {
+    if (typeof BroadcastChannel !== 'undefined') {
+      const ch = new BroadcastChannel('sbp_assets_sync');
+      ch.postMessage({ updatedAt: Date.now() });
+      ch.close();
+    }
+  } catch {}
+}
 
 const API_BASE = '/api';
 
@@ -739,5 +758,107 @@ export const api = {
       recentEnquiries: enqs.slice(0, 5),
       storageMode: 'Local Cache'
     };
+  },
+
+  // =========================================================
+  // 12. CENTRALIZED APP & WEBSITE IMAGE ASSETS
+  // =========================================================
+  async getAssets(params = {}) {
+    try {
+      const query = new URLSearchParams(params).toString();
+      const res = await fetchAPI(`/assets${query ? `?${query}` : ''}`, {
+        cache: 'no-store'
+      });
+      if (res.ok) {
+        const data = await res.json();
+        if (Array.isArray(data)) {
+          if (!query) saveLocal('sbp_db_assets', data);
+          return data;
+        }
+      }
+    } catch {}
+    let list = getLocal('sbp_db_assets', [...initialSiteAssets]);
+    if (params.device && params.device !== 'all') {
+      list = list.filter(a => a.deviceVisibility === params.device || a.deviceVisibility === 'both');
+    }
+    if (params.section && params.section !== 'all') {
+      list = list.filter(a => a.section === params.section);
+    }
+    return list;
+  },
+
+  async getAssetsVersion() {
+    const res = await fetchAPI('/assets/version', { cache: 'no-store' }, 4000);
+    if (!res.ok) throw new Error('Failed to check asset version');
+    return await res.json();
+  },
+
+  async createAsset(assetData, token) {
+    const res = await fetchAPI('/assets', {
+      method: 'POST',
+      headers: authHeaders(token),
+      body: JSON.stringify(assetData)
+    });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      throw new Error(err.error || 'Failed to create image asset');
+    }
+    const created = await res.json();
+    const list = getLocal('sbp_db_assets', [...initialSiteAssets]);
+    saveLocal('sbp_db_assets', [...list, created]);
+    notifyAssetsSync();
+    return created;
+  },
+
+  async updateAsset(id, assetData, token) {
+    const res = await fetchAPI(`/assets/${id}`, {
+      method: 'PUT',
+      headers: authHeaders(token),
+      body: JSON.stringify(assetData)
+    });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      throw new Error(err.error || 'Failed to update image asset');
+    }
+    const updated = await res.json();
+    const list = getLocal('sbp_db_assets', [...initialSiteAssets]).map(a =>
+      a.id === updated.id || a.assetKey === updated.assetKey ? updated : a
+    );
+    saveLocal('sbp_db_assets', list);
+    notifyAssetsSync();
+    return updated;
+  },
+
+  async restoreAsset(id, token) {
+    const res = await fetchAPI(`/assets/${id}/restore`, {
+      method: 'POST',
+      headers: authHeaders(token)
+    });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      throw new Error(err.error || 'Failed to restore previous image');
+    }
+    const restored = await res.json();
+    const list = getLocal('sbp_db_assets', [...initialSiteAssets]).map(a =>
+      a.id === restored.id || a.assetKey === restored.assetKey ? restored : a
+    );
+    saveLocal('sbp_db_assets', list);
+    notifyAssetsSync();
+    return restored;
+  },
+
+  async deleteAsset(id, token) {
+    const res = await fetchAPI(`/assets/${id}`, {
+      method: 'DELETE',
+      headers: authHeaders(token)
+    });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      throw new Error(err.error || 'Failed to delete image asset');
+    }
+    const list = getLocal('sbp_db_assets', [...initialSiteAssets]).filter(a => a.id !== id && a.assetKey !== id);
+    saveLocal('sbp_db_assets', list);
+    notifyAssetsSync();
+    return { success: true };
   }
 };

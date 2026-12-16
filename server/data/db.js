@@ -10,7 +10,8 @@ import {
   initialSliders,
   initialTestimonials,
   initialSettings,
-  initialSiteContent
+  initialSiteContent,
+  initialSiteAssets
 } from '../../src/data/mockData.js';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -76,6 +77,7 @@ function buildDefaultState() {
     testimonials: [...initialTestimonials],
     settings: { ...initialSettings },
     siteContent: { ...initialSiteContent },
+    siteAssets: [...initialSiteAssets],
     media: [...DEFAULT_MEDIA],
     enquiries: [
       {

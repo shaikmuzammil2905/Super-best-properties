@@ -1,8 +1,11 @@
 import React, { useState, useEffect } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { Menu, X, MessageCircle, Phone, ArrowRight } from 'lucide-react';
+import { useAssets } from '../context/AssetsContext';
 
 export default function Header() {
+  const { getAssetUrl } = useAssets();
+  const brandLogoUrl = getAssetUrl('brand_logo', '/assets/logo.png');
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
   const location = useLocation();
@@ -36,7 +39,7 @@ export default function Header() {
           {/* Logo Section - Grand Premium Logo with Maximum Clarity */}
           <Link to="/" className="flex items-center group py-0.5" aria-label="Super Best Properties Home">
             <img 
-              src="/assets/logo.png" 
+              src={brandLogoUrl} 
               alt="Super Best Properties Logo" 
               className="h-14 sm:h-16 md:h-20 lg:h-22 w-auto max-w-[250px] sm:max-w-[320px] md:max-w-[380px] object-contain transition-transform duration-300 group-hover:scale-105 filter drop-shadow-[0_2px_14px_rgba(212,160,23,0.4)]" 
             />

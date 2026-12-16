@@ -1,8 +1,11 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
 import { MapPin, Phone, Mail, MessageCircle, ArrowRight, ShieldCheck, Heart } from 'lucide-react';
+import { useAssets } from '../context/AssetsContext';
 
 export default function Footer() {
+  const { getAssetUrl } = useAssets();
+  const brandLogoUrl = getAssetUrl('brand_logo', '/assets/logo.png');
   return (
     <footer className="bg-black text-gray-300 border-t border-gold-500/20 pt-16 pb-8 relative overflow-hidden">
       {/* Subtle gold ambient glow */}
@@ -15,7 +18,7 @@ export default function Footer() {
           <div className="space-y-4 max-w-full">
             <Link to="/" className="inline-block group" aria-label="Super Best Properties Home">
               <img 
-                src="/assets/logo.png" 
+                src={brandLogoUrl} 
                 alt="Super Best Properties Logo" 
                 className="h-10 sm:h-12 w-auto max-w-[190px] sm:max-w-[210px] object-contain transition-transform duration-300 group-hover:scale-105 filter drop-shadow-[0_2px_10px_rgba(212,160,23,0.3)]" 
               />
