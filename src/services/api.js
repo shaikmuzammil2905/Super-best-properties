@@ -111,12 +111,13 @@ function saveLocal(key, data) {
   } catch {}
 }
 
-// Safe fetch helper
+// Safe fetch helper (always bypasses browser HTTP cache for live CMS sync)
 async function fetchAPI(endpoint, options = {}, timeoutMs = 8000) {
   const controller = new AbortController();
   const id = setTimeout(() => controller.abort(), timeoutMs);
   try {
     const res = await fetch(`${API_BASE}${endpoint}`, {
+      cache: 'no-store',
       ...options,
       signal: controller.signal
     });

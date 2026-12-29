@@ -1,6 +1,7 @@
 /**
- * Centralized Hostinger Image Upload Service
- * Validates file format, size, and dimensions before uploading to /api/upload
+ * Centralized Hostinger MySQL Image Upload Service
+ * Validates file format, size, and dimensions, then uploads via JSON to /api/upload-base64
+ * so images persist in Hostinger MySQL across all redeployments.
  */
 
 const ALLOWED_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'image/gif', 'image/svg+xml'];
@@ -39,6 +40,15 @@ export function validateImageFile(file) {
   return { valid: true };
 }
 
+function fileToBase64(file) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(reader.result);
+    reader.onerror = () => reject(new Error('Failed to read image file'));
+    reader.readAsDataURL(file);
+  });
+}
+
 export async function uploadImage(file, options = {}) {
   if (typeof file === 'string') {
     return {
@@ -58,25 +68,26 @@ export async function uploadImage(file, options = {}) {
   const dimensions = await getImageDimensions(file);
   if (options.onProgress) options.onProgress(20);
 
-  const formData = new FormData();
-  formData.append('image', file);
-  if (options.section) {
-    formData.append('section', options.section);
-  }
+  const dataBase64 = await fileToBase64(file);
+  if (options.onProgress) options.onProgress(50);
 
   const token =
     options.token ||
     (typeof localStorage !== 'undefined' ? localStorage.getItem('sbp_admin_token') : '') ||
     'sbp-admin-token-2026';
 
-  if (options.onProgress) options.onProgress(55);
-
-  const response = await fetch('/api/upload', {
+  const response = await fetch('/api/upload-base64', {
     method: 'POST',
     headers: {
+      'Content-Type': 'application/json',
       Authorization: `Bearer ${token}`
     },
-    body: formData
+    body: JSON.stringify({
+      filename: file.name || 'image.png',
+      mimeType: file.type || 'image/png',
+      dataBase64,
+      section: options.section || 'Admin Upload'
+    })
   });
 
   if (options.onProgress) options.onProgress(90);

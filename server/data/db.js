@@ -142,12 +142,23 @@ export async function initDatabase() {
         queueLimit: 0
       });
 
-      // Verify connectivity and create table
+      // Verify connectivity and create tables
       await pool.query(`
         CREATE TABLE IF NOT EXISTS sbp_collections (
           collection_key VARCHAR(64) PRIMARY KEY,
           data LONGTEXT NOT NULL,
           updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+      `);
+
+      await pool.query(`
+        CREATE TABLE IF NOT EXISTS sbp_uploads (
+          id VARCHAR(128) PRIMARY KEY,
+          filename VARCHAR(255) NOT NULL,
+          mime_type VARCHAR(100) NOT NULL,
+          data_base64 LONGTEXT NOT NULL,
+          bytes INT DEFAULT 0,
+          created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
       `);
 
@@ -243,4 +254,55 @@ export async function saveDatabase(data, changedKeys = null) {
 
 export function isMySQLConnected() {
   return usingMySQL;
+}
+
+const uploadMemoryFallback = new Map();
+
+export async function saveUploadedImage({ id, filename, mimeType, dataBase64, bytes }) {
+  uploadMemoryFallback.set(filename, { id, filename, mimeType, dataBase64, bytes });
+  if (usingMySQL && pool) {
+    try {
+      await pool.query(
+        'INSERT INTO sbp_uploads (id, filename, mime_type, data_base64, bytes) VALUES (?, ?, ?, ?, ?) ON DUPLICATE KEY UPDATE data_base64 = VALUES(data_base64), mime_type = VALUES(mime_type), bytes = VALUES(bytes)',
+        [id, filename, mimeType, dataBase64, bytes || 0]
+      );
+    } catch (err) {
+      console.error('Failed saving upload to MySQL:', err.message);
+    }
+  }
+  try {
+    const filePath = path.join(UPLOADS_DIR, filename);
+    fs.writeFileSync(filePath, Buffer.from(dataBase64, 'base64'));
+  } catch {
+    // Disk may be read-only or ephemeral on hosting; MySQL is primary
+  }
+}
+
+export async function getUploadedImage(filenameOrId) {
+  if (uploadMemoryFallback.has(filenameOrId)) {
+    return uploadMemoryFallback.get(filenameOrId);
+  }
+  if (usingMySQL && pool) {
+    try {
+      const [rows] = await pool.query(
+        'SELECT id, filename, mime_type, data_base64, bytes FROM sbp_uploads WHERE filename = ? OR id = ? LIMIT 1',
+        [filenameOrId, filenameOrId]
+      );
+      if (rows && rows.length > 0) {
+        const row = rows[0];
+        const item = {
+          id: row.id,
+          filename: row.filename,
+          mimeType: row.mime_type,
+          dataBase64: row.data_base64,
+          bytes: row.bytes
+        };
+        uploadMemoryFallback.set(row.filename, item);
+        return item;
+      }
+    } catch (err) {
+      console.error('Failed reading upload from MySQL:', err.message);
+    }
+  }
+  return null;
 }

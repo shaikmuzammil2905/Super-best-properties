@@ -275,21 +275,13 @@ export default function AdminDashboardPage() {
     if (!file) return;
     setUploadingImage(true);
     try {
-      const result = await uploadImage(file);
+      const result = await uploadImage(file, { token });
       if (result.url) {
-        await api.saveMediaAsset({
-          fileName: file.name || 'Uploaded Photo',
-          url: result.url,
-          publicId: result.publicId,
-          format: result.format,
-          bytes: result.bytes,
-          associatedSection: 'Admin Upload'
-        });
         onUploaded(result.url);
-        showToast('Image uploaded and synced successfully!');
+        showToast('Image uploaded and saved to Hostinger MySQL!');
       }
-    } catch {
-      showToast('Image upload failed', 'error');
+    } catch (err) {
+      showToast(err?.message || 'Image upload failed', 'error');
     } finally {
       setUploadingImage(false);
     }
@@ -1485,10 +1477,18 @@ export default function AdminDashboardPage() {
             {buySubTab === 'categories' && (
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
                 {categories.map(c => (
-                  <div key={c.slug} className="p-4 rounded-2xl bg-neutral-900 border border-neutral-800 flex items-center justify-between">
-                    <div>
-                      <h4 className="font-bold text-white text-sm">{c.name}</h4>
-                      <p className="text-xs text-neutral-400 font-mono">/buy-a-property?type={c.slug}</p>
+                  <div key={c.slug} className="p-4 rounded-2xl bg-neutral-900 border border-neutral-800 flex items-center justify-between gap-3">
+                    <div className="flex items-center space-x-3 min-w-0">
+                      <img
+                        src={c.image || '/assets/categories-reference.png'}
+                        alt={c.name}
+                        className="w-12 h-12 rounded-xl object-cover bg-neutral-800 shrink-0 border border-neutral-700"
+                        onError={(e) => { e.currentTarget.src = '/assets/categories-reference.png'; }}
+                      />
+                      <div className="min-w-0">
+                        <h4 className="font-bold text-white text-sm truncate">{c.name}</h4>
+                        <p className="text-xs text-neutral-400 font-mono truncate">/buy-a-property?type={c.slug}</p>
+                      </div>
                     </div>
                     <div className="flex items-center space-x-1.5">
                       <button
@@ -2539,7 +2539,17 @@ export default function AdminDashboardPage() {
               </div>
 
               <div>
-                <label className="block text-xs font-bold uppercase text-neutral-300 mb-1">Image URL</label>
+                <label className="block text-xs font-bold uppercase text-neutral-300 mb-1">Property Image *</label>
+                {Array.isArray(propForm.images) && propForm.images[0] && (
+                  <div className="mb-2 h-32 rounded-xl overflow-hidden bg-neutral-950 border border-neutral-800">
+                    <img
+                      src={propForm.images[0]}
+                      alt="Property preview"
+                      className="w-full h-full object-cover"
+                      onError={(e) => { e.currentTarget.src = '/assets/hero-slide-1-plots.png'; }}
+                    />
+                  </div>
+                )}
                 <div className="flex gap-2">
                   <input
                     type="text"
@@ -2658,7 +2668,17 @@ export default function AdminDashboardPage() {
               </div>
 
               <div>
-                <label className="block text-xs font-bold uppercase text-neutral-300 mb-1">Project Image URL</label>
+                <label className="block text-xs font-bold uppercase text-neutral-300 mb-1">Project Image *</label>
+                {projForm.image && (
+                  <div className="mb-2 h-32 rounded-xl overflow-hidden bg-neutral-950 border border-neutral-800">
+                    <img
+                      src={projForm.image}
+                      alt="Project preview"
+                      className="w-full h-full object-cover"
+                      onError={(e) => { e.currentTarget.src = '/assets/hero-slide-1-plots.png'; }}
+                    />
+                  </div>
+                )}
                 <div className="flex gap-2">
                   <input
                     type="text"
@@ -2751,6 +2771,42 @@ export default function AdminDashboardPage() {
                   />
                 </div>
               )}
+
+              <div>
+                <label className="block text-xs font-bold uppercase text-neutral-300 mb-1">Category Picture</label>
+                {catForm.image && (
+                  <div className="mb-2 h-28 rounded-xl overflow-hidden bg-neutral-950 border border-neutral-800">
+                    <img
+                      src={catForm.image}
+                      alt="Category preview"
+                      className="w-full h-full object-cover"
+                      onError={(e) => { e.currentTarget.src = '/assets/categories-reference.png'; }}
+                    />
+                  </div>
+                )}
+                <div className="flex gap-2 mb-3">
+                  <input
+                    type="text"
+                    value={catForm.image}
+                    onChange={(e) => setCatForm({ ...catForm, image: e.target.value })}
+                    placeholder="Image URL or /api/uploads/..."
+                    className="flex-1 bg-neutral-950 border border-neutral-800 rounded-xl px-3.5 py-2.5 text-xs text-white font-mono focus:outline-none focus:border-gold-500"
+                  />
+                  <label className="py-2.5 px-3 rounded-xl bg-neutral-800 hover:bg-neutral-700 text-gold-400 font-bold text-xs cursor-pointer flex items-center space-x-1 shrink-0">
+                    <Upload className="w-3.5 h-3.5" />
+                    <span>{uploadingImage ? '...' : 'Upload'}</span>
+                    <input
+                      type="file"
+                      accept="image/*"
+                      className="hidden"
+                      onChange={(e) => {
+                        const file = e.target.files?.[0];
+                        if (file) handleFileUpload(file, (url) => setCatForm({ ...catForm, image: url }));
+                      }}
+                    />
+                  </label>
+                </div>
+              </div>
 
               <div>
                 <label className="block text-xs font-bold uppercase text-neutral-300 mb-1">Description</label>
@@ -2950,6 +3006,42 @@ export default function AdminDashboardPage() {
               </div>
 
               <div>
+                <label className="block text-xs font-bold uppercase text-neutral-300 mb-1">Category Picture</label>
+                {catForm.image && (
+                  <div className="mb-2 h-28 rounded-xl overflow-hidden bg-neutral-950 border border-neutral-800">
+                    <img
+                      src={catForm.image}
+                      alt="Category preview"
+                      className="w-full h-full object-cover"
+                      onError={(e) => { e.currentTarget.src = '/assets/categories-reference.png'; }}
+                    />
+                  </div>
+                )}
+                <div className="flex gap-2 mb-3">
+                  <input
+                    type="text"
+                    value={catForm.image}
+                    onChange={(e) => setCatForm({ ...catForm, image: e.target.value })}
+                    placeholder="Image URL or /api/uploads/..."
+                    className="flex-1 bg-neutral-950 border border-neutral-800 rounded-xl px-3.5 py-2.5 text-xs text-white font-mono focus:outline-none focus:border-gold-500"
+                  />
+                  <label className="py-2.5 px-3 rounded-xl bg-neutral-800 hover:bg-neutral-700 text-gold-400 font-bold text-xs cursor-pointer flex items-center space-x-1 shrink-0">
+                    <Upload className="w-3.5 h-3.5" />
+                    <span>{uploadingImage ? '...' : 'Upload'}</span>
+                    <input
+                      type="file"
+                      accept="image/*"
+                      className="hidden"
+                      onChange={(e) => {
+                        const file = e.target.files?.[0];
+                        if (file) handleFileUpload(file, (url) => setCatForm({ ...catForm, image: url }));
+                      }}
+                    />
+                  </label>
+                </div>
+              </div>
+
+              <div>
                 <label className="block text-xs font-bold uppercase text-neutral-300 mb-1">Description</label>
                 <textarea
                   rows="2"
@@ -2962,18 +3054,31 @@ export default function AdminDashboardPage() {
 
               <div>
                 <label className="block text-xs font-bold uppercase text-neutral-300 mb-1">Desktop Background Image *</label>
+                {sliderForm.desktopImage && (
+                  <div className="mb-2 h-32 rounded-xl overflow-hidden bg-neutral-950 border border-neutral-800 relative">
+                    <img
+                      src={sliderForm.desktopImage}
+                      alt="Desktop slider preview"
+                      className="w-full h-full object-cover"
+                      onError={(e) => { e.currentTarget.src = '/assets/hero-slide-1-plots.png'; }}
+                    />
+                    <span className="absolute bottom-2 left-2 px-2 py-0.5 rounded bg-black/80 text-[10px] text-gold-300 font-bold">
+                      Desktop Preview
+                    </span>
+                  </div>
+                )}
                 <div className="flex gap-2">
                   <input
                     type="text"
                     required
                     value={sliderForm.desktopImage}
                     onChange={(e) => setSliderForm({ ...sliderForm, desktopImage: e.target.value })}
-                    placeholder="/assets/hero-slide-1-plots.png or /uploads/..."
+                    placeholder="/assets/hero-slide-1-plots.png or /api/uploads/..."
                     className="flex-1 bg-neutral-950 border border-neutral-800 rounded-xl px-3.5 py-2.5 text-xs text-white font-mono focus:outline-none focus:border-gold-500"
                   />
                   <label className="py-2.5 px-3 rounded-xl bg-neutral-800 hover:bg-neutral-700 text-gold-400 font-bold text-xs cursor-pointer flex items-center space-x-1 shrink-0">
                     <Upload className="w-3.5 h-3.5" />
-                    <span>Upload</span>
+                    <span>{uploadingImage ? 'Uploading...' : 'Upload'}</span>
                     <input
                       type="file"
                       accept="image/*"
@@ -2989,6 +3094,19 @@ export default function AdminDashboardPage() {
 
               <div>
                 <label className="block text-xs font-bold uppercase text-neutral-300 mb-1">Mobile Optimized Image (Optional)</label>
+                {sliderForm.mobileImage && (
+                  <div className="mb-2 h-28 w-24 rounded-xl overflow-hidden bg-neutral-950 border border-neutral-800 relative">
+                    <img
+                      src={sliderForm.mobileImage}
+                      alt="Mobile slider preview"
+                      className="w-full h-full object-cover"
+                      onError={(e) => { e.currentTarget.src = '/assets/hero-slide-1-plots-mobile.png'; }}
+                    />
+                    <span className="absolute bottom-1 left-1 px-1.5 py-0.5 rounded bg-black/80 text-[9px] text-gold-300 font-bold">
+                      Mobile
+                    </span>
+                  </div>
+                )}
                 <div className="flex gap-2">
                   <input
                     type="text"

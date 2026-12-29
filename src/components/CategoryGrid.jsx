@@ -1,7 +1,8 @@
-import React from 'react';
+import React, { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { getCategoryIcon } from '../utils/categoryIcons';
 import { ArrowRight, Sparkles } from 'lucide-react';
+import { api } from '../services/api';
 
 export const categoriesData = [
   { id: '1', name: 'Independent House', slug: 'independent-house', icon: 'Home', count: '4+ Listings' },
@@ -22,6 +23,23 @@ export const categoriesData = [
 ];
 
 export default function CategoryGrid({ title = "What are you looking for?", subtitle = "Explore diverse residential, commercial & investment opportunities curated for you" }) {
+  const [categories, setCategories] = useState(categoriesData);
+
+  useEffect(() => {
+    let mounted = true;
+    api.getCategories()
+      .then(data => {
+        if (mounted && Array.isArray(data) && data.length > 0) {
+          setCategories(data.map(c => ({
+            ...c,
+            count: c.propertyCount ? `${c.propertyCount}+ Listings` : (c.count || 'Explore')
+          })));
+        }
+      })
+      .catch(() => {});
+    return () => { mounted = false; };
+  }, []);
+
   return (
     <section className="py-8 sm:py-10 bg-[#FAFAFA] relative">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
@@ -45,7 +63,7 @@ export default function CategoryGrid({ title = "What are you looking for?", subt
 
         {/* 15 Category Grid (Responsive: 2 on mobile, 3 on tablet, 5 on desktop) */}
         <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-4 sm:gap-6">
-          {categoriesData.map((cat) => (
+          {categories.map((cat) => (
             <Link
               key={cat.slug}
               to={`/buy-a-property?type=${cat.slug}`}

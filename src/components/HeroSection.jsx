@@ -88,11 +88,17 @@ export default function HeroSection({ onSearch }) {
             return (
               <div
                 key={slide.id || index}
-                className={`absolute inset-0 bg-cover transition-opacity duration-1000 ease-in-out ${
+                className={`absolute inset-0 transition-opacity duration-1000 ease-in-out ${
                   safeSlideIndex === index ? 'opacity-100 scale-100' : 'opacity-0 scale-105'
                 } transition-transform duration-[6000ms]`}
-                style={{ backgroundImage: `url('${slideDesktopImg}')`, backgroundPosition: desktopPos }}
               >
+                <img
+                  src={slideDesktopImg}
+                  alt={slide.heading || slide.title || 'Super Best Properties'}
+                  className="w-full h-full object-cover"
+                  style={{ objectPosition: desktopPos }}
+                  onError={(e) => { e.currentTarget.src = '/assets/hero-slide-1-plots.png'; }}
+                />
                 {/* High Contrast Gradient Overlay on left - guarantees 100% clear text visibility across all slides */}
                 <div className="absolute inset-y-0 left-0 w-full lg:w-3/5 bg-gradient-to-r from-black/85 via-black/55 to-transparent"></div>
               </div>
@@ -111,11 +117,17 @@ export default function HeroSection({ onSearch }) {
             return (
               <div
                 key={`mob-${slide.id || index}`}
-                className={`absolute inset-0 bg-cover transition-opacity duration-1000 ease-in-out ${
+                className={`absolute inset-0 transition-opacity duration-1000 ease-in-out ${
                   safeSlideIndex === index ? 'opacity-100' : 'opacity-0'
                 }`}
-                style={{ backgroundImage: `url('${slideMobileImg}')`, backgroundPosition: mobilePos }}
               >
+                <img
+                  src={slideMobileImg}
+                  alt={slide.heading || slide.title || 'Super Best Properties'}
+                  className="w-full h-full object-cover"
+                  style={{ objectPosition: mobilePos }}
+                  onError={(e) => { e.currentTarget.src = '/assets/hero-slide-1-plots-mobile.png'; }}
+                />
               {/* Mobile Deep Gradient Overlay - Clear and Legible */}
               <div className="absolute inset-0 bg-gradient-to-b from-black/80 via-black/55 to-black/85"></div>
             </div>

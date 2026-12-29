@@ -4,7 +4,7 @@ import path from 'path';
 import fs from 'fs';
 import { fileURLToPath } from 'url';
 import multer from 'multer';
-import { initDatabase, getDatabase, saveDatabase, isMySQLConnected } from './data/db.js';
+import { initDatabase, getDatabase, saveDatabase, isMySQLConnected, saveUploadedImage, getUploadedImage } from './data/db.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -51,8 +51,22 @@ app.use(cors());
 app.use(express.json({ limit: '50mb' }));
 app.use(express.urlencoded({ extended: true, limit: '50mb' }));
 
-// Serve uploaded files and public assets
+// Serve uploaded files from disk first, then fallback to MySQL sbp_uploads
 app.use('/uploads', express.static(UPLOADS_DIR));
+app.get(['/uploads/:filename', '/api/uploads/:filename'], async (req, res) => {
+  const { filename } = req.params;
+  const diskPath = path.join(UPLOADS_DIR, filename);
+  if (fs.existsSync(diskPath)) {
+    return res.sendFile(diskPath);
+  }
+  const record = await getUploadedImage(filename);
+  if (record && record.dataBase64) {
+    res.setHeader('Content-Type', record.mimeType || 'image/png');
+    res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+    return res.send(Buffer.from(record.dataBase64, 'base64'));
+  }
+  return res.status(404).json({ error: 'Uploaded image not found' });
+});
 app.use('/assets', express.static(path.join(__dirname, '../public/assets')));
 
 // Helper to log admin activity
@@ -789,6 +803,65 @@ app.delete('/api/media/:id', authMiddleware, async (req, res) => {
   res.json({ success: true });
 });
 
+app.post('/api/upload-base64', authMiddleware, async (req, res) => {
+  try {
+    const { filename, mimeType, dataBase64, section } = req.body || {};
+    if (!dataBase64 || typeof dataBase64 !== 'string') {
+      return res.status(400).json({ error: 'Image data is required' });
+    }
+    const cleanBase64 = dataBase64.includes('base64,') ? dataBase64.split('base64,')[1] : dataBase64;
+    const buffer = Buffer.from(cleanBase64, 'base64');
+    if (buffer.length > 10 * 1024 * 1024) {
+      return res.status(400).json({ error: 'Image exceeds 10MB limit' });
+    }
+
+    const safeMime = mimeType && mimeType.startsWith('image/') ? mimeType : 'image/png';
+    const extMap = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp', 'image/gif': 'gif', 'image/svg+xml': 'svg' };
+    const ext = extMap[safeMime] || (filename ? path.extname(filename).replace('.', '') : '') || 'png';
+    const baseName = (filename || 'image')
+      .replace(/\.[^/.]+$/, '')
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '-')
+      .slice(0, 30) || 'img';
+    const uniqueFilename = `${Date.now()}-${baseName}.${ext}`;
+    const id = `upl-${Date.now()}`;
+
+    await saveUploadedImage({
+      id,
+      filename: uniqueFilename,
+      mimeType: safeMime,
+      dataBase64: cleanBase64,
+      bytes: buffer.length
+    });
+
+    const fileUrl = `/api/uploads/${uniqueFilename}`;
+    const db = getDatabase();
+    if (!Array.isArray(db.media)) db.media = [];
+    db.media.unshift({
+      id: `media-${Date.now()}`,
+      fileName: filename || uniqueFilename,
+      url: fileUrl,
+      publicId: uniqueFilename,
+      format: ext,
+      bytes: buffer.length,
+      associatedSection: section || 'Hostinger MySQL Upload',
+      createdAt: new Date().toISOString()
+    });
+    await saveDatabase(db, ['media']);
+
+    return res.json({
+      url: fileUrl,
+      publicId: uniqueFilename,
+      format: ext,
+      bytes: buffer.length,
+      uploadedAt: new Date().toISOString()
+    });
+  } catch (err) {
+    console.error('Upload base64 error:', err);
+    return res.status(500).json({ error: err.message || 'Upload failed' });
+  }
+});
+
 app.post(
   '/api/upload',
   authMiddleware,
@@ -798,7 +871,17 @@ app.post(
     if (!uploadedFile) {
       return res.status(400).json({ error: 'No image file uploaded' });
     }
-    const fileUrl = `/uploads/${uploadedFile.filename}`;
+    try {
+      const dataBase64 = fs.readFileSync(uploadedFile.path).toString('base64');
+      await saveUploadedImage({
+        id: `upl-${Date.now()}`,
+        filename: uploadedFile.filename,
+        mimeType: uploadedFile.mimetype || 'image/png',
+        dataBase64,
+        bytes: uploadedFile.size || 0
+      });
+    } catch {}
+    const fileUrl = `/api/uploads/${uploadedFile.filename}`;
     const ext = path.extname(uploadedFile.filename).replace('.', '') || 'png';
     const db = getDatabase();
     if (!Array.isArray(db.media)) db.media = [];
