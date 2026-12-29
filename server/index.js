@@ -200,8 +200,12 @@ app.post('/api/sliders', authMiddleware, async (req, res) => {
     createdAt: new Date().toISOString()
   };
   db.sliders.push(newSlide);
+  if (Array.isArray(db.siteAssets)) {
+    const heroAsset = db.siteAssets.find(a => a.assetKey === 'website_hero_primary');
+    if (heroAsset) heroAsset.version = Date.now();
+  }
   logActivity(db, 'Created Hero Slide', newSlide.title);
-  await saveDatabase(db, ['sliders', 'activity']);
+  await saveDatabase(db, ['sliders', 'siteAssets', 'activity']);
   res.status(201).json(newSlide);
 });
 
@@ -217,8 +221,14 @@ app.put('/api/sliders/reorder', authMiddleware, async (req, res) => {
       })
       .filter(Boolean);
     db.sliders = reordered;
+    if (Array.isArray(db.siteAssets) && reordered[0]) {
+      const webHero = db.siteAssets.find(a => a.assetKey === 'website_hero_primary');
+      const mobHero = db.siteAssets.find(a => a.assetKey === 'mobile_hero_primary');
+      if (webHero) { webHero.imageUrl = reordered[0].desktopImage || webHero.imageUrl; webHero.version = Date.now(); }
+      if (mobHero) { mobHero.imageUrl = reordered[0].mobileImage || reordered[0].desktopImage || mobHero.imageUrl; mobHero.version = Date.now(); }
+    }
     logActivity(db, 'Reordered Sliders', `${reordered.length} slides synced`);
-    await saveDatabase(db, ['sliders', 'activity']);
+    await saveDatabase(db, ['sliders', 'siteAssets', 'activity']);
   }
   res.json(db.sliders || []);
 });
@@ -235,16 +245,42 @@ app.put('/api/sliders/:id', authMiddleware, async (req, res) => {
     id: db.sliders[idx].id,
     updatedAt: new Date().toISOString()
   };
-  logActivity(db, 'Updated Hero Slide', db.sliders[idx].title);
-  await saveDatabase(db, ['sliders', 'activity']);
+
+  // Sync first slide with centralized Hero Assets so both views stay identical
+  if (idx === 0 && Array.isArray(db.siteAssets)) {
+    const webHero = db.siteAssets.find(a => a.assetKey === 'website_hero_primary');
+    const mobHero = db.siteAssets.find(a => a.assetKey === 'mobile_hero_primary');
+    if (webHero && db.sliders[0].desktopImage) {
+      webHero.previousImageUrl = webHero.imageUrl;
+      webHero.imageUrl = db.sliders[0].desktopImage;
+      webHero.version = Date.now();
+      webHero.updatedAt = new Date().toISOString();
+    }
+    if (mobHero && (db.sliders[0].mobileImage || db.sliders[0].desktopImage)) {
+      mobHero.previousImageUrl = mobHero.imageUrl;
+      mobHero.imageUrl = db.sliders[0].mobileImage || db.sliders[0].desktopImage;
+      mobHero.version = Date.now();
+      mobHero.updatedAt = new Date().toISOString();
+    }
+  } else if (Array.isArray(db.siteAssets)) {
+    const webHero = db.siteAssets.find(a => a.assetKey === 'website_hero_primary');
+    if (webHero) webHero.version = Date.now();
+  }
+
+  logActivity(db, 'Updated Hero Slide', db.sliders[idx].title || db.sliders[idx].heading);
+  await saveDatabase(db, ['sliders', 'siteAssets', 'activity']);
   res.json(db.sliders[idx]);
 });
 
 app.delete('/api/sliders/:id', authMiddleware, async (req, res) => {
   const db = getDatabase();
   db.sliders = (db.sliders || []).filter(s => s.id !== req.params.id);
+  if (Array.isArray(db.siteAssets)) {
+    const webHero = db.siteAssets.find(a => a.assetKey === 'website_hero_primary');
+    if (webHero) webHero.version = Date.now();
+  }
   logActivity(db, 'Deleted Hero Slide', req.params.id);
-  await saveDatabase(db, ['sliders', 'activity']);
+  await saveDatabase(db, ['sliders', 'siteAssets', 'activity']);
   res.json({ success: true });
 });
 
@@ -759,8 +795,19 @@ app.put('/api/assets/:id', authMiddleware, async (req, res) => {
   };
 
   db.siteAssets[idx] = updated;
+  // Sync Hero Assets back to first slider
+  if (Array.isArray(db.sliders) && db.sliders[0]) {
+    if (updated.assetKey === 'website_hero_primary' && updated.imageUrl) {
+      db.sliders[0].desktopImage = updated.imageUrl;
+      db.sliders[0].image = updated.imageUrl;
+      db.sliders[0].updatedAt = new Date().toISOString();
+    } else if (updated.assetKey === 'mobile_hero_primary' && updated.imageUrl) {
+      db.sliders[0].mobileImage = updated.imageUrl;
+      db.sliders[0].updatedAt = new Date().toISOString();
+    }
+  }
   logActivity(db, 'Updated Image Asset', `${updated.title} (${updated.deviceVisibility})`);
-  await saveDatabase(db, ['siteAssets', 'activity']);
+  await saveDatabase(db, ['siteAssets', 'sliders', 'activity']);
   res.json(updated);
 });
 

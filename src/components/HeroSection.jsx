@@ -57,15 +57,15 @@ export default function HeroSection({ onSearch }) {
   const current = slides[safeSlideIndex] || initialSliders[0];
 
   // Helper for signature two-tone gold title rendering
-  const heading = current.heading || `${current.titlePart1 || ''} ${current.titlePart2 || ''}`.trim() || 'Prime Property Opportunities';
+  const heading = current.title || current.heading || `${current.titlePart1 || ''} ${current.titlePart2 || ''}`.trim() || 'Prime Property Opportunities';
   const words = heading.split(' ');
   const part1 = current.titlePart1 || (words.length > 2 ? words.slice(0, 2).join(' ') : words[0] || '');
   const part2 = current.titlePart2 || (words.length > 2 ? words.slice(2).join(' ') : words.slice(1).join(' ') || '');
   const desktopImg = current.desktopImage || current.imageUrl || '/assets/hero-slide-1-plots.png';
   const mobileImg = current.mobileImage || current.mobileImageUrl || desktopImg || '/assets/hero-slide-1-plots-mobile.png';
-  const ctaBtnText = current.ctaText || current.buttonText || 'Explore Now';
-  const ctaBtnLink = current.ctaLink || current.buttonUrl || '/buy-a-property';
-  const pillText = current.taglinePill || 'HMDA & DTCP Approved';
+  const ctaBtnText = current.buttonText || current.ctaText || 'Explore Now';
+  const ctaBtnLink = current.buttonUrl || current.ctaLink || '/buy-a-property';
+  const pillText = current.badge || current.taglinePill || 'HMDA & DTCP Approved';
 
   return (
     <section 

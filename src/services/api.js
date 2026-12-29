@@ -202,6 +202,7 @@ export const api = {
     const created = await res.json();
     const list = getLocal('sbp_db_sliders', [...initialSliders]);
     saveLocal('sbp_db_sliders', [...list, created]);
+    notifyAssetsSync();
     return created;
   },
 
@@ -215,6 +216,7 @@ export const api = {
     const updated = await res.json();
     const list = getLocal('sbp_db_sliders', [...initialSliders]).map(s => (s.id === id ? updated : s));
     saveLocal('sbp_db_sliders', list);
+    notifyAssetsSync();
     return updated;
   },
 
@@ -226,6 +228,7 @@ export const api = {
     if (!res.ok) throw new Error('Failed to delete slide');
     const list = getLocal('sbp_db_sliders', [...initialSliders]).filter(s => s.id !== id);
     saveLocal('sbp_db_sliders', list);
+    notifyAssetsSync();
     return { success: true };
   },
 
@@ -238,6 +241,7 @@ export const api = {
     if (res.ok) {
       const reordered = await res.json();
       saveLocal('sbp_db_sliders', reordered);
+      notifyAssetsSync();
       return reordered;
     }
     return getLocal('sbp_db_sliders', [...initialSliders]);

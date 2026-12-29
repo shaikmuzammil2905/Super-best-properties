@@ -1,6 +1,6 @@
 /**
  * Centralized Hostinger MySQL Image Upload Service
- * Validates file format, size, and dimensions, then uploads via JSON to /api/upload-base64
+ * Validates, compresses oversized images in-browser, and uploads via JSON to /api/upload-base64
  * so images persist in Hostinger MySQL across all redeployments.
  */
 
@@ -49,6 +49,50 @@ function fileToBase64(file) {
   });
 }
 
+async function compressImageIfNeeded(file) {
+  // Skip SVG/GIF or already small files (< 350KB)
+  if (!file || file.type === 'image/svg+xml' || file.type === 'image/gif' || file.size <= 350 * 1024) {
+    const dataBase64 = await fileToBase64(file);
+    return { dataBase64, mimeType: file.type || 'image/png' };
+  }
+
+  return new Promise((resolve) => {
+    const url = URL.createObjectURL(file);
+    const img = new Image();
+    img.onload = () => {
+      URL.revokeObjectURL(url);
+      const maxDim = 1600;
+      let { naturalWidth: w, naturalHeight: h } = img;
+      if (w > maxDim || h > maxDim) {
+        if (w >= h) {
+          h = Math.round((h * maxDim) / w);
+          w = maxDim;
+        } else {
+          w = Math.round((w * maxDim) / h);
+          h = maxDim;
+        }
+      }
+      try {
+        const canvas = document.createElement('canvas');
+        canvas.width = w;
+        canvas.height = h;
+        const ctx = canvas.getContext('2d');
+        ctx.drawImage(img, 0, 0, w, h);
+        const outMime = file.type === 'image/png' ? 'image/webp' : 'image/jpeg';
+        const dataBase64 = canvas.toDataURL(outMime, 0.84);
+        resolve({ dataBase64, mimeType: outMime });
+      } catch {
+        fileToBase64(file).then(b64 => resolve({ dataBase64: b64, mimeType: file.type || 'image/png' }));
+      }
+    };
+    img.onerror = () => {
+      URL.revokeObjectURL(url);
+      fileToBase64(file).then(b64 => resolve({ dataBase64: b64, mimeType: file.type || 'image/png' }));
+    };
+    img.src = url;
+  });
+}
+
 export async function uploadImage(file, options = {}) {
   if (typeof file === 'string') {
     return {
@@ -68,8 +112,8 @@ export async function uploadImage(file, options = {}) {
   const dimensions = await getImageDimensions(file);
   if (options.onProgress) options.onProgress(20);
 
-  const dataBase64 = await fileToBase64(file);
-  if (options.onProgress) options.onProgress(50);
+  const { dataBase64, mimeType } = await compressImageIfNeeded(file);
+  if (options.onProgress) options.onProgress(55);
 
   const token =
     options.token ||
@@ -84,7 +128,7 @@ export async function uploadImage(file, options = {}) {
     },
     body: JSON.stringify({
       filename: file.name || 'image.png',
-      mimeType: file.type || 'image/png',
+      mimeType,
       dataBase64,
       section: options.section || 'Admin Upload'
     })

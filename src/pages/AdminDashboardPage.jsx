@@ -602,14 +602,14 @@ export default function AdminDashboardPage() {
   const handleEditSlider = (slide) => {
     setEditingSliderId(slide.id);
     setSliderForm({
-      title: slide.title || '',
+      title: slide.title || slide.heading || '',
       subtitle: slide.subtitle || '',
       description: slide.description || '',
       desktopImage: slide.desktopImage || slide.image || '',
       mobileImage: slide.mobileImage || slide.desktopImage || slide.image || '',
-      buttonText: slide.buttonText || 'Explore Ventures',
-      buttonUrl: slide.buttonUrl || '/buy-a-property',
-      badge: slide.badge || 'Telangana Growth Corridor',
+      buttonText: slide.buttonText || slide.ctaText || 'Explore Ventures',
+      buttonUrl: slide.buttonUrl || slide.ctaLink || '/buy-a-property',
+      badge: slide.badge || slide.taglinePill || 'Telangana Growth Corridor',
       active: slide.active !== false
     });
     setSliderModalOpen(true);
@@ -620,6 +620,10 @@ export default function AdminDashboardPage() {
     try {
       const payload = {
         ...sliderForm,
+        heading: sliderForm.title,
+        taglinePill: sliderForm.badge,
+        ctaText: sliderForm.buttonText,
+        ctaLink: sliderForm.buttonUrl,
         image: sliderForm.desktopImage
       };
 
