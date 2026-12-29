@@ -28,7 +28,7 @@ export default function HomePage() {
   const [loading, setLoading] = useState(true);
   const [quickEnquiryOpen, setQuickEnquiryOpen] = useState(false);
   const [selectedProperty, setSelectedProperty] = useState(null);
-  const { getAssetsBySection } = useAssets();
+  const { getAssetsBySection, assetsVersion } = useAssets();
   const promoBanners = getAssetsBySection('Promotional Banners');
 
   useEffect(() => {
@@ -49,7 +49,7 @@ export default function HomePage() {
       }
     }
     loadData();
-  }, []);
+  }, [assetsVersion]);
 
   const openEnquiry = (property) => {
     setSelectedProperty(property);

@@ -2,10 +2,12 @@ import React, { useRef, useState, useEffect } from 'react';
 import { Star, Quote, CheckCircle2, ChevronLeft, ChevronRight, Sparkles, MapPin } from 'lucide-react';
 import { api } from '../services/api';
 import { initialTestimonials } from '../data/mockData';
+import { useAssets } from '../context/AssetsContext';
 
 export default function ClientReviewsSection() {
   const scrollRef = useRef(null);
   const [reviews, setReviews] = useState(initialTestimonials);
+  const { assetsVersion } = useAssets();
 
   useEffect(() => {
     let isMounted = true;
@@ -17,7 +19,7 @@ export default function ClientReviewsSection() {
       })
       .catch(() => {});
     return () => { isMounted = false; };
-  }, []);
+  }, [assetsVersion]);
 
   // Duplicate reviews to create seamless infinite marquee loop
   const marqueeReviews = [...reviews, ...reviews];

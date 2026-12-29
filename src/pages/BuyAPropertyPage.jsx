@@ -3,6 +3,7 @@ import { useSearchParams, Link } from 'react-router-dom';
 import PropertyCard from '../components/PropertyCard';
 import { api } from '../services/api';
 import { initialProperties, initialCategories, initialProjects } from '../data/mockData';
+import { useAssets } from '../context/AssetsContext';
 import { 
   Search, 
   RotateCcw, 
@@ -23,6 +24,7 @@ import {
 export default function BuyAPropertyPage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const resultsRef = useRef(null);
+  const { assetsVersion } = useAssets();
 
   const [properties, setProperties] = useState([]);
   const [categories, setCategories] = useState([]);
@@ -79,7 +81,7 @@ export default function BuyAPropertyPage() {
       }
     }
     loadData();
-  }, []);
+  }, [assetsVersion]);
 
   // Sync state if query parameters change (e.g. from homepage category click)
   useEffect(() => {

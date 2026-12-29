@@ -227,7 +227,7 @@ export async function saveDatabase(data, changedKeys = null) {
 
   if (usingMySQL && pool) {
     const keysToSave = Array.isArray(changedKeys) && changedKeys.length > 0
-      ? changedKeys
+      ? Array.from(new Set([...changedKeys, 'syncVersion']))
       : Object.keys(data);
 
     try {

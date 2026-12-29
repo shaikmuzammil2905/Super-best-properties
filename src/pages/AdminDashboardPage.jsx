@@ -92,6 +92,7 @@ export default function AdminDashboardPage() {
 
   // Modals & Upload state
   const [uploadingImage, setUploadingImage] = useState(false);
+  const [uploadStatusMsg, setUploadStatusMsg] = useState(null);
 
   // 1. Property Modal State
   const [propertyModalOpen, setPropertyModalOpen] = useState(false);
@@ -181,13 +182,21 @@ export default function AdminDashboardPage() {
     review: ''
   });
 
-  // Protect Admin Route
+  // Protect Admin Route & verify session token against backend
   useEffect(() => {
     if (!token) {
       navigate('/admin/login', { replace: true });
       return;
     }
-    loadAllData();
+    api.verifySession(token).then(valid => {
+      if (!valid) {
+        localStorage.removeItem('sbp_admin_token');
+        setToken('');
+        navigate('/admin/login', { replace: true });
+        return;
+      }
+      loadAllData();
+    });
   }, [token, navigate]);
 
   const showToast = (message, type = 'success') => {
@@ -274,14 +283,18 @@ export default function AdminDashboardPage() {
   const handleFileUpload = async (file, onUploaded) => {
     if (!file) return;
     setUploadingImage(true);
+    setUploadStatusMsg({ type: 'info', text: 'Uploading & optimizing image...' });
     try {
       const result = await uploadImage(file, { token });
       if (result.url) {
         onUploaded(result.url);
-        showToast('Image uploaded and saved to Hostinger MySQL!');
+        setUploadStatusMsg({ type: 'success', text: 'Image uploaded! Click Save Changes below to publish live.' });
+        showToast('Image uploaded! Click Save Changes to publish live.');
       }
     } catch (err) {
-      showToast(err?.message || 'Image upload failed', 'error');
+      const msg = err?.message || 'Image upload failed';
+      setUploadStatusMsg({ type: 'error', text: msg });
+      showToast(msg, 'error');
     } finally {
       setUploadingImage(false);
     }
@@ -2571,7 +2584,8 @@ export default function AdminDashboardPage() {
                       className="hidden"
                       onChange={(e) => {
                         const file = e.target.files?.[0];
-                        if (file) handleFileUpload(file, (url) => setPropForm({ ...propForm, images: [url] }));
+                        e.target.value = '';
+                        if (file) handleFileUpload(file, (url) => setPropForm(prev => ({ ...prev, images: [url] })));
                       }}
                     />
                   </label>
@@ -2700,7 +2714,8 @@ export default function AdminDashboardPage() {
                       className="hidden"
                       onChange={(e) => {
                         const file = e.target.files?.[0];
-                        if (file) handleFileUpload(file, (url) => setProjForm({ ...projForm, image: url }));
+                        e.target.value = '';
+                        if (file) handleFileUpload(file, (url) => setProjForm(prev => ({ ...prev, image: url })));
                       }}
                     />
                   </label>
@@ -2805,7 +2820,8 @@ export default function AdminDashboardPage() {
                       className="hidden"
                       onChange={(e) => {
                         const file = e.target.files?.[0];
-                        if (file) handleFileUpload(file, (url) => setCatForm({ ...catForm, image: url }));
+                        e.target.value = '';
+                        if (file) handleFileUpload(file, (url) => setCatForm(prev => ({ ...prev, image: url })));
                       }}
                     />
                   </label>
@@ -2885,7 +2901,8 @@ export default function AdminDashboardPage() {
                         className="hidden"
                         onChange={(e) => {
                           const file = e.target.files?.[0];
-                          if (file) handleFileUpload(file, (url) => setServForm({ ...servForm, image: url }));
+                          e.target.value = '';
+                          if (file) handleFileUpload(file, (url) => setServForm(prev => ({ ...prev, image: url })));
                         }}
                       />
                     </label>
@@ -3038,7 +3055,8 @@ export default function AdminDashboardPage() {
                       className="hidden"
                       onChange={(e) => {
                         const file = e.target.files?.[0];
-                        if (file) handleFileUpload(file, (url) => setCatForm({ ...catForm, image: url }));
+                        e.target.value = '';
+                        if (file) handleFileUpload(file, (url) => setCatForm(prev => ({ ...prev, image: url })));
                       }}
                     />
                   </label>
@@ -3089,11 +3107,20 @@ export default function AdminDashboardPage() {
                       className="hidden"
                       onChange={(e) => {
                         const file = e.target.files?.[0];
-                        if (file) handleFileUpload(file, (url) => setSliderForm({ ...sliderForm, desktopImage: url }));
+                        e.target.value = '';
+                        if (file) handleFileUpload(file, (url) => setSliderForm(prev => ({ ...prev, desktopImage: url })));
                       }}
                     />
                   </label>
                 </div>
+                {uploadStatusMsg && (
+                  <p className={`mt-2 text-xs font-semibold ${
+                    uploadStatusMsg.type === 'error' ? 'text-red-400' :
+                    uploadStatusMsg.type === 'success' ? 'text-emerald-400' : 'text-gold-300'
+                  }`}>
+                    {uploadStatusMsg.text}
+                  </p>
+                )}
               </div>
 
               <div>
@@ -3128,7 +3155,8 @@ export default function AdminDashboardPage() {
                       className="hidden"
                       onChange={(e) => {
                         const file = e.target.files?.[0];
-                        if (file) handleFileUpload(file, (url) => setSliderForm({ ...sliderForm, mobileImage: url }));
+                        e.target.value = '';
+                        if (file) handleFileUpload(file, (url) => setSliderForm(prev => ({ ...prev, mobileImage: url })));
                       }}
                     />
                   </label>

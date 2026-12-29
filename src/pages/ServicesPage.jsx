@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { api, initialServices } from '../services/api';
+import { useAssets } from '../context/AssetsContext';
 import { 
   Home, 
   Building2, 
@@ -29,6 +30,7 @@ const iconMap = {
 };
 
 export default function ServicesPage() {
+  const { assetsVersion } = useAssets();
   const [services, setServices] = useState(() => {
     const local = typeof window !== 'undefined' ? (localStorage.getItem('sbp_db_services') || localStorage.getItem('sbp_services')) : null;
     if (local) {
@@ -54,7 +56,7 @@ export default function ServicesPage() {
     }
     loadServices();
     return () => { isMounted = false; };
-  }, []);
+  }, [assetsVersion]);
 
   const getWhatsAppUrl = (srvTitle) => {
     return `https://wa.me/917075539189?text=${encodeURIComponent(`Hello Super Best Properties, I need assistance with ${srvTitle}. Please provide full details.`)}`;

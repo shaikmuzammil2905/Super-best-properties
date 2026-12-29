@@ -175,6 +175,17 @@ export const api = {
     localStorage.removeItem('sbp_admin_token');
   },
 
+  async verifySession(token) {
+    try {
+      const res = await fetchAPI('/auth/verify', {
+        headers: authHeaders(token)
+      });
+      return res.ok;
+    } catch {
+      return true; // Network offline - keep session
+    }
+  },
+
   // =========================================================
   // 2. HERO SLIDERS
   // =========================================================
@@ -324,6 +335,7 @@ export const api = {
     const updated = normalizeProperty(await res.json());
     const list = getLocal('sbp_db_properties', initialProperties).map(p => (p.id === id ? updated : p));
     saveLocal('sbp_db_properties', list);
+    notifyAssetsSync();
     return updated;
   },
 
@@ -335,6 +347,7 @@ export const api = {
     if (!res.ok) throw new Error('Failed to delete property');
     const list = getLocal('sbp_db_properties', initialProperties).filter(p => p.id !== id);
     saveLocal('sbp_db_properties', list);
+    notifyAssetsSync();
     return { success: true };
   },
 
@@ -382,6 +395,7 @@ export const api = {
     const created = await res.json();
     const list = getLocal('sbp_db_categories', [...initialCategories]);
     saveLocal('sbp_db_categories', [...list, created]);
+    notifyAssetsSync();
     return created;
   },
 
@@ -395,6 +409,7 @@ export const api = {
     const updated = await res.json();
     const list = getLocal('sbp_db_categories', [...initialCategories]).map(c => (c.slug === slug || c.id === slug ? updated : c));
     saveLocal('sbp_db_categories', list);
+    notifyAssetsSync();
     return updated;
   },
 
@@ -406,6 +421,7 @@ export const api = {
     if (!res.ok) throw new Error('Failed to delete category');
     const list = getLocal('sbp_db_categories', [...initialCategories]).filter(c => c.slug !== slug && c.id !== slug);
     saveLocal('sbp_db_categories', list);
+    notifyAssetsSync();
     return { success: true };
   },
 
@@ -656,6 +672,7 @@ export const api = {
     if (!res.ok) throw new Error('Failed to update settings');
     const updated = await res.json();
     saveLocal('sbp_db_settings', updated);
+    notifyAssetsSync();
     return updated;
   },
 
@@ -682,6 +699,7 @@ export const api = {
     if (!res.ok) throw new Error('Failed to update content');
     const updated = await res.json();
     saveLocal('sbp_db_content', updated);
+    notifyAssetsSync();
     return updated;
   },
 

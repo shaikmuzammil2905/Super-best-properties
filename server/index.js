@@ -69,8 +69,9 @@ app.get(['/uploads/:filename', '/api/uploads/:filename'], async (req, res) => {
 });
 app.use('/assets', express.static(path.join(__dirname, '../public/assets')));
 
-// Helper to log admin activity
+// Helper to log admin activity and bump global live sync version
 function logActivity(db, action, detail) {
+  db.syncVersion = Date.now();
   if (!Array.isArray(db.activity)) db.activity = [];
   db.activity.unshift({
     id: `act-${Date.now()}`,
@@ -123,6 +124,11 @@ app.post('/api/auth/login', (req, res) => {
     });
   }
   return res.status(401).json({ error: 'Invalid username or password' });
+});
+
+// Auth verification route
+app.get('/api/auth/verify', authMiddleware, (req, res) => {
+  res.json({ valid: true });
 });
 
 // ========================
@@ -679,13 +685,14 @@ app.get('/api/assets/version', (req, res) => {
   const db = getDatabase();
   const assets = db.siteAssets || [];
   const maxVersion = assets.reduce((acc, a) => Math.max(acc, Number(a.version) || 1), 1);
+  const globalSync = Number(db.syncVersion || 1);
   const latestUpdate = assets.reduce((latest, a) => {
     const t = a.updatedAt ? new Date(a.updatedAt).getTime() : 0;
     return t > latest ? t : latest;
   }, 0);
   res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
   res.json({
-    version: maxVersion,
+    version: Math.max(maxVersion, globalSync),
     count: assets.length,
     updatedAt: latestUpdate ? new Date(latestUpdate).toISOString() : new Date().toISOString()
   });

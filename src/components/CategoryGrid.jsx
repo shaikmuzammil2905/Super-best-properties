@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { getCategoryIcon } from '../utils/categoryIcons';
 import { ArrowRight, Sparkles } from 'lucide-react';
 import { api } from '../services/api';
+import { useAssets } from '../context/AssetsContext';
 
 export const categoriesData = [
   { id: '1', name: 'Independent House', slug: 'independent-house', icon: 'Home', count: '4+ Listings' },
@@ -24,6 +25,7 @@ export const categoriesData = [
 
 export default function CategoryGrid({ title = "What are you looking for?", subtitle = "Explore diverse residential, commercial & investment opportunities curated for you" }) {
   const [categories, setCategories] = useState(categoriesData);
+  const { assetsVersion } = useAssets();
 
   useEffect(() => {
     let mounted = true;
@@ -38,7 +40,7 @@ export default function CategoryGrid({ title = "What are you looking for?", subt
       })
       .catch(() => {});
     return () => { mounted = false; };
-  }, []);
+  }, [assetsVersion]);
 
   return (
     <section className="py-8 sm:py-10 bg-[#FAFAFA] relative">
